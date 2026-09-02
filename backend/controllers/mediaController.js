@@ -85,7 +85,8 @@ const createShareLink = async (req, res, next) => {
 
         // Construct the full URL pointing to your frontend deployment
         // In production, this would use an environment variable like process.env.FRONTEND_URL
-        const shareUrl = `http://localhost:5173/share/${media._id}`;
+        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+        const shareUrl = `${frontendUrl}/share/${media._id}`;
 
         res.status(200).json({
             success: true,
