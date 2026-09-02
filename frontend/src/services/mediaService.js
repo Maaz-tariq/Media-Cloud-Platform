@@ -37,6 +37,7 @@ export const createShareLink = async (mediaId) => {
 
 import axios from 'axios';
 export const getShareMetadata = async (token) => {
-    const response = await axios.get(`http://localhost:5000/api/public/shares/${token}`);
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+    const response = await axios.get(`${apiUrl}/public/shares/${token}`);
     return response.data;
 };

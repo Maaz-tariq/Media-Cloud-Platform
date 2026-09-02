@@ -8,7 +8,8 @@ const updateMediaName = async (id, name) => {
     const token = localStorage.getItem("token"); 
     
     // 1. Change the port to your EXPRESS server port (e.g., 5000) if not using a proxy
-    const response = await fetch(`http://localhost:5000/api/media/${id}/rename`, {
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+    const response = await fetch(`${apiUrl}/media/${id}/rename`, {
         method: 'PATCH', 
         headers: {
             'Content-Type': 'application/json',

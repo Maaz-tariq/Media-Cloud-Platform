@@ -7,7 +7,8 @@ const Register = () => {
     const [error, setError] = useState(null);
     
     // 💡 Suggestion 2: Renamed to registerUser
-    const { registerUser, loading } = useContext(AuthContext); 
+    // const { registerUser, loading } = useContext(AuthContext); 
+    const { register, loading } = useContext(AuthContext);
     const navigate = useNavigate();
 
     const handleChange = (e) => {
@@ -28,16 +29,29 @@ const Register = () => {
                 email: formData.email.trim().toLowerCase() 
             };
             
-            await registerUser(sanitizedData);
+            // await registerUser(sanitizedData);
+            await register(sanitizedData);
             
             // 💡 Suggestion 3: Pass a success message to the Login route
             navigate('/login', { 
                 state: { message: "Account created successfully. Please log in." } 
             }); 
+        // } catch (err) {
+        //     const errorMessage = err.response?.data?.message || "An unexpected error occurred during registration.";
+        //     setError(errorMessage);
+        // }
         } catch (err) {
-            const errorMessage = err.response?.data?.message || "An unexpected error occurred during registration.";
-            setError(errorMessage);
-        }
+    console.error("REGISTRATION ERROR:", err);
+    console.error("ERROR RESPONSE:", err.response);
+    console.error("ERROR MESSAGE:", err.message);
+
+    const errorMessage =
+        err.response?.data?.message ||
+        err.message ||
+        "An unexpected error occurred during registration.";
+
+    setError(errorMessage);
+}
     };
 
     return (

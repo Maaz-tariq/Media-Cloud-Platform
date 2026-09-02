@@ -26,7 +26,8 @@ const ShareView = () => {
     if (error) return <div style={{ color: '#dc3545', textAlign: 'center', marginTop: '50px' }}>{error}</div>;
 
     
-    const backendDownloadUrl = `http://localhost:5000/api/public/shares/${token}/download`;
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+    const backendDownloadUrl = `${apiUrl}/public/shares/${token}/download`;
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', backgroundColor: '#121212', color: '#fff', padding: '20px' }}>

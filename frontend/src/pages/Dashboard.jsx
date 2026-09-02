@@ -78,7 +78,8 @@ const Dashboard = () => {
             return;
         }
         const token = localStorage.getItem('token');
-        const downloadUrl = `http://localhost:5000/api/media/${mediaItem._id}/download?token=${token}`;
+        const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+        const downloadUrl = `${apiUrl}/media/${mediaItem._id}/download?token=${token}`;
         window.open(downloadUrl, '_blank');
         showToast("⬇️ Download started...");
     };
