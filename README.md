@@ -1,4 +1,4 @@
-# Media-Cloud-Platform
+# NEXUS - A Media-Cloud-Platform
 
 A cloud-based media management platform supporting video-to-podcast conversion, AI summarization, and secure file sharing.
 
