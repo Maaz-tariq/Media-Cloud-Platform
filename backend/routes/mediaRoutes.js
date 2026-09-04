@@ -15,6 +15,8 @@ const {
     renameMedia,
     getDownloadUrl,
     getTrashedMedia,
+    setFavorite,
+    getFavoriteMedia,
     restoreMedia,
     permanentlyDeleteMedia,
 } = require("../controllers/mediaController");
@@ -42,6 +44,10 @@ router.get(
     protect,
     getTrashedMedia
 );
+
+router.get("/favorites", protect, getFavoriteMedia);
+
+router.patch("/:id/favorite", protect, setFavorite);
 
 router.patch("/:id/restore", protect, restoreMedia);
 

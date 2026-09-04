@@ -54,6 +54,10 @@ const mediaSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    isFavorite: {
+      type: Boolean,
+      default: false,
+    },
     // These markers make a cross-system permanent deletion recoverable. They
     // are only set after a user explicitly chooses "Delete Forever".
     permanentDeleteInProgress: {

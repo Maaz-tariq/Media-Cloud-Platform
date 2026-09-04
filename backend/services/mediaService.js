@@ -278,6 +278,40 @@ const getTrashedMedia = async (userId, queryParams = {}) => {
     };
 };
 
+const setFavorite = async (mediaId, userId, isFavorite) => {
+  if (typeof isFavorite !== "boolean") {
+    const error = new Error("isFavorite must be a boolean");
+    error.status = 400;
+    throw error;
+  }
+
+  const media = await Media.findOneAndUpdate(
+    { _id: mediaId, user: userId, isDeleted: { $ne: true } },
+    { $set: { isFavorite } },
+    { new: true }
+  );
+  if (!media) {
+    const error = new Error("Media not found or unavailable");
+    error.status = 404;
+    throw error;
+  }
+  return media;
+};
+
+const getFavoriteMedia = async (userId, queryParams = {}) => {
+  let page = Number.parseInt(queryParams.page, 10) || 1;
+  const limit = 10;
+  const query = { user: userId, isFavorite: true, isDeleted: { $ne: true } };
+  const totalResults = await Media.countDocuments(query);
+  const totalPages = Math.max(Math.ceil(totalResults / limit), 1);
+  page = Math.min(page, totalPages);
+  const media = await Media.find(query)
+    .sort({ createdAt: -1 })
+    .skip((page - 1) * limit)
+    .limit(limit);
+  return { media, currentPage: page, totalPages, totalResults };
+};
+
 const restoreMedia = async (mediaId, userId) => {
   // A file whose permanent deletion has started cannot safely be restored:
   // its storage object may already be gone.
@@ -394,6 +428,8 @@ const permanentlyDeleteMedia = async (mediaId, userId) => {
 module.exports = {
   getDownloadUrl,
   getTrashedMedia,
+  setFavorite,
+  getFavoriteMedia,
   restoreMedia,
   permanentlyDeleteMedia,
   uploadMedia,

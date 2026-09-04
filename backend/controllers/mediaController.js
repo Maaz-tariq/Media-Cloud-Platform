@@ -96,6 +96,24 @@ const getTrashedMedia = async (req, res, next) => {
     }
 };
 
+const setFavorite = async (req, res) => {
+  try {
+    const media = await mediaService.setFavorite(req.params.id, req.user._id || req.user.id, req.body.isFavorite);
+    res.status(200).json({ message: media.isFavorite ? "Media added to Favorites" : "Media removed from Favorites", media });
+  } catch (error) {
+    res.status(error.status || 500).json({ message: error.message });
+  }
+};
+
+const getFavoriteMedia = async (req, res) => {
+  try {
+    const data = await mediaService.getFavoriteMedia(req.user._id || req.user.id, req.query);
+    res.status(200).json(data);
+  } catch (error) {
+    res.status(error.status || 500).json({ message: error.message });
+  }
+};
+
 const restoreMedia = async (req, res, next) => {
   try {
     const media = await mediaService.restoreMedia(req.params.id, req.user._id || req.user.id);
@@ -117,6 +135,8 @@ const permanentlyDeleteMedia = async (req, res, next) => {
 module.exports = {
   getDownloadUrl,
   getTrashedMedia,
+  setFavorite,
+  getFavoriteMedia,
   restoreMedia,
   permanentlyDeleteMedia,
   uploadMedia,
