@@ -2,6 +2,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Dashboard from './pages/Dashboard'; 
+import Trash from './pages/Trash';
 import ProtectedRoute from './components/ProtectedRoute';
 import ShareView from './pages/ShareView';
 import ErrorPage from './components/ErrorPage';
@@ -24,6 +25,15 @@ function App() {
               <Dashboard />
             </ProtectedRoute>
           } 
+        />
+
+        <Route
+          path="/dashboard/trash"
+          element={
+            <ProtectedRoute>
+              <Trash />
+            </ProtectedRoute>
+          }
         />
 
         <Route path="/share/:token" element={<ShareView />} />

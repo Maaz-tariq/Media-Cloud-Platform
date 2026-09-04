@@ -87,8 +87,38 @@ const getDownloadUrl = async (req, res, next) => {
     }
 };
 
+const getTrashedMedia = async (req, res, next) => {
+    try {
+        const data = await mediaService.getTrashedMedia(req.user._id, req.query);
+        res.status(200).json(data);
+    } catch (error) {
+        next(error);
+    }
+};
+
+const restoreMedia = async (req, res, next) => {
+  try {
+    const media = await mediaService.restoreMedia(req.params.id, req.user._id || req.user.id);
+    res.status(200).json({ message: "Media restored successfully", media });
+  } catch (error) {
+    res.status(error.status || error.statusCode || 500).json({ message: error.message });
+  }
+};
+
+const permanentlyDeleteMedia = async (req, res, next) => {
+  try {
+    const result = await mediaService.permanentlyDeleteMedia(req.params.id, req.user._id || req.user.id);
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(error.status || error.statusCode || 500).json({ message: error.message });
+  }
+};
+
 module.exports = {
   getDownloadUrl,
+  getTrashedMedia,
+  restoreMedia,
+  permanentlyDeleteMedia,
   uploadMedia,
   getUserMedia,
   deleteMedia,

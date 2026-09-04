@@ -68,7 +68,7 @@ export const useMedia = () => {
         try {
             setMediaList(prev => prev.filter(item => item._id !== mediaItem._id));
             await deleteMedia(mediaItem._id);
-            showToast("🗑️ File deleted.");
+            showToast("🗑️ Moved to Trash.");
             if (mediaList.length === 1 && page > 1) setPage(p => p - 1);
             else fetchMedia();
         } catch (err) {

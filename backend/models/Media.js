@@ -34,21 +34,43 @@ const mediaSchema = new mongoose.Schema(
       required: true,
     },
     storagePath: {
-    type: String,
-    required: true
+      type: String,
+      required: true
     },
     isShared: {
-        type: Boolean,
-        default: false
+      type: Boolean,
+      default: false
     },
     sharedAt: {
-        type: Date
-    }
+      type: Date
+    },
 
+    // --- Soft Delete ---
+    isDeleted: {
+      type: Boolean,
+      default: false,
+    },
+    deletedAt: {
+      type: Date,
+      default: null,
+    },
+    // These markers make a cross-system permanent deletion recoverable. They
+    // are only set after a user explicitly chooses "Delete Forever".
+    permanentDeleteInProgress: {
+      type: Boolean,
+      default: false,
+    },
+    storageDeletedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
   },
 );
+
+// Compound index: efficiently query a user's active or trashed files
+mediaSchema.index({ user: 1, isDeleted: 1 });
 
 module.exports = mongoose.model("Media", mediaSchema);

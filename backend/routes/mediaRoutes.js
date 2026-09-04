@@ -8,14 +8,15 @@ const upload = require("../middleware/uploadMiddleware")
 
 
 const {
-    getSharedMedia,
-    createShareLink,
     uploadMedia,
     getUserMedia,
     deleteMedia,
     searchMedia,
     renameMedia,
     getDownloadUrl,
+    getTrashedMedia,
+    restoreMedia,
+    permanentlyDeleteMedia,
 } = require("../controllers/mediaController");
 
 router.get(
@@ -29,16 +30,27 @@ router.post(
     upload.single("file"),
      uploadMedia);
 
-router.delete(
-    "/:id",
-    protect,
-    deleteMedia
-);
-
 router.get(
     "/search",
     protect,
     searchMedia
+);
+
+// Must come before /:id routes so Express doesn't treat "trash" as an id param
+router.get(
+    "/trash",
+    protect,
+    getTrashedMedia
+);
+
+router.patch("/:id/restore", protect, restoreMedia);
+
+router.delete("/:id/permanent", protect, permanentlyDeleteMedia);
+
+router.delete(
+    "/:id",
+    protect,
+    deleteMedia
 );
 
 router.patch(

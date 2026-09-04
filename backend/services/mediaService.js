@@ -1,5 +1,6 @@
 const supabase = require("../config/supabase");
 const Media = require("../models/Media");
+const { ShareLink } = require("../models/ShareLink");
 const { v4: uuidv4 } = require("uuid");
 
 const uploadMedia = async (file, userId) => {
@@ -52,41 +53,38 @@ const uploadMedia = async (file, userId) => {
 const getUserMedia = async (userId, queryParams = {}) => {
     const { search, sort, type, page = 1 } = queryParams;
 
-    // 1. Base query: only fetch this specific user's files
-    let query = { user: userId };
+    // Base query: only this user's ACTIVE (non-trashed) files
+    let query = { user: userId, isDeleted: { $ne: true } };
 
-    // 2. Search Filter
+    // Search Filter
     if (search) {
         query.fileName = { $regex: search, $options: 'i' };
     }
 
-    // 3. Type Filter (💡 THIS FIXES YOUR BUG!)
+    // Type Filter
     if (type) {
-        // e.g., if type is "video", this will match "video/mp4", "video/quicktime", etc.
         query.mediaType = { $regex: type, $options: 'i' };
     }
 
-    // 4. Sort Logic
+    // Sort Logic
     let sortOption = { createdAt: -1 }; // Default: newest
     if (sort === 'oldest') sortOption = { createdAt: 1 };
     if (sort === 'largest') sortOption = { fileSize: -1 };
     if (sort === 'smallest') sortOption = { fileSize: 1 };
 
-    // 5. Pagination Logic
-    const limit = 10; // Number of files per page
+    // Pagination Logic
+    const limit = 10;
     const skip = (parseInt(page) - 1) * limit;
 
-    // 6. Execute the database query
+    // Execute the database query
     const media = await Media.find(query)
         .sort(sortOption)
         .skip(skip)
         .limit(limit);
 
-    // 7. Calculate total pages for the frontend pagination component
     const totalResults = await Media.countDocuments(query);
     const totalPages = Math.ceil(totalResults / limit);
 
-    // 8. Return the structured object that your frontend is now expecting
     return {
         media,
         currentPage: parseInt(page),
@@ -96,32 +94,30 @@ const getUserMedia = async (userId, queryParams = {}) => {
 };
 
 const deleteMedia = async (mediaId, userId) => {
-  const media = await Media.findById(mediaId);
+  // Use findOneAndUpdate for an atomic ownership + active-state check.
+  // Only transitions media that belongs to this user AND is currently active.
+  const media = await Media.findOneAndUpdate(
+    { _id: mediaId, user: userId, isDeleted: { $ne: true } },
+    { $set: { isDeleted: true, deletedAt: new Date() } },
+    { new: true }
+  );
 
   if (!media) {
-    const error = new Error("Media not found");
-    error.status = 404;
+    // Could be: not found, wrong owner, or already trashed.
+    // Check whether it exists at all to give a useful error.
+    const exists = await Media.findOne({ _id: mediaId, user: userId });
+    if (!exists) {
+      const error = new Error("Media not found");
+      error.status = 404;
+      throw error;
+    }
+    const error = new Error("Media is already in Trash");
+    error.status = 409;
     throw error;
   }
 
-  if (media.user.toString() !== userId.toString()) {
-    const error = new Error("Unauthorized");
-    error.status = 403;
-    throw error;
-  }
-
-  const { error: removeError } = await supabase.storage
-    .from("media-files")
-    .remove([media.storagePath]);
-
-  if (removeError) {
-    const error = new Error("Failed to delete file from Supabase");
-    error.status = 500;
-    throw error;
-  }
-
-  await media.deleteOne();
-  return { message: "Media deleted successfully" };
+  // Supabase file is intentionally NOT deleted — it must remain for restore.
+  return { message: "File moved to Trash" };
 };
 
 const renameMedia = async (id, userId, name) => {
@@ -157,7 +153,7 @@ const renameMedia = async (id, userId, name) => {
     throw error;
   }
 
-  const mediaItem = await Media.findOne({ _id: id, user: userId });
+  const mediaItem = await Media.findOne({ _id: id, user: userId, isDeleted: { $ne: true } });
 
   if (!mediaItem) {
     const error = new Error("Media not found");
@@ -182,7 +178,8 @@ const renameMedia = async (id, userId, name) => {
 const searchMedia = async (userId, options) => {
   let { search, type, sort = 'newest', page, limit } = options;
 
-  const searchQuery = { user: userId };
+  // Base query: only active (non-trashed) media for this user
+  const searchQuery = { user: userId, isDeleted: { $ne: true } };
 
   if (search && search.trim()) {
     searchQuery.fileName = { $regex: search.trim(), $options: 'i' };
@@ -233,7 +230,8 @@ const searchMedia = async (userId, options) => {
 };
 
 const getDownloadUrl = async (id, userId) => {
-    const mediaItem = await Media.findOne({ _id: id, user: userId });
+    // Reject if media is not found, not owned by user, or currently trashed
+    const mediaItem = await Media.findOne({ _id: id, user: userId, isDeleted: { $ne: true } });
 
     if (!mediaItem) {
         const error = new Error("Media not found or unauthorized");
@@ -241,7 +239,7 @@ const getDownloadUrl = async (id, userId) => {
         throw error;
     }
 
-    // Generate signed URL using Supabase Storage
+    // Generate signed URL using Supabase Storage (5-minute expiry)
     const { data, error: signedUrlError } = await supabase.storage
         .from('media-files')
         .createSignedUrl(mediaItem.storagePath, 300, {
@@ -257,8 +255,147 @@ const getDownloadUrl = async (id, userId) => {
     return { downloadUrl: data.signedUrl };
 };
 
+const getTrashedMedia = async (userId, queryParams = {}) => {
+    const { page = 1 } = queryParams;
+    const limit = 10;
+    const skip = (parseInt(page) - 1) * limit;
+
+    const query = { user: userId, isDeleted: true };
+
+    const media = await Media.find(query)
+        .sort({ deletedAt: -1 })
+        .skip(skip)
+        .limit(limit);
+
+    const totalResults = await Media.countDocuments(query);
+    const totalPages = Math.ceil(totalResults / limit) || 1;
+
+    return {
+        media,
+        currentPage: parseInt(page),
+        totalPages,
+        totalResults
+    };
+};
+
+const restoreMedia = async (mediaId, userId) => {
+  // A file whose permanent deletion has started cannot safely be restored:
+  // its storage object may already be gone.
+  const media = await Media.findOneAndUpdate(
+    {
+      _id: mediaId,
+      user: userId,
+      isDeleted: true,
+      permanentDeleteInProgress: { $ne: true },
+      storageDeletedAt: null,
+    },
+    { $set: { isDeleted: false, deletedAt: null } },
+    { new: true }
+  );
+
+  if (media) return media;
+
+  const existing = await Media.findOne({ _id: mediaId, user: userId });
+  if (!existing) {
+    const error = new Error("Media not found");
+    error.status = 404;
+    throw error;
+  }
+  if (!existing.isDeleted) {
+    const error = new Error("Media is already active");
+    error.status = 409;
+    throw error;
+  }
+
+  const error = new Error("Media is being permanently deleted and cannot be restored");
+  error.status = 409;
+  throw error;
+};
+
+const permanentlyDeleteMedia = async (mediaId, userId) => {
+  // Claim the operation before touching storage. This prevents two concurrent
+  // requests from deleting the object and document independently.
+  const media = await Media.findOneAndUpdate(
+    {
+      _id: mediaId,
+      user: userId,
+      isDeleted: true,
+      permanentDeleteInProgress: { $ne: true },
+    },
+    { $set: { permanentDeleteInProgress: true } },
+    { new: true }
+  );
+
+  if (!media) {
+    const existing = await Media.findOne({ _id: mediaId, user: userId });
+    if (!existing) {
+      const error = new Error("Media not found");
+      error.status = 404;
+      throw error;
+    }
+    if (!existing.isDeleted) {
+      const error = new Error("Only media in Trash can be permanently deleted");
+      error.status = 409;
+      throw error;
+    }
+    const error = new Error("Permanent deletion is already in progress");
+    error.status = 409;
+    throw error;
+  }
+
+  try {
+    // If an earlier attempt removed storage but failed later, skip directly to
+    // database cleanup on retry. The marker keeps this detectable/recoverable.
+    if (!media.storageDeletedAt) {
+      const { error: storageError } = await supabase.storage
+        .from("media-files")
+        .remove([media.storagePath]);
+
+      if (storageError) {
+        const error = new Error("Failed to permanently delete the stored file");
+        error.status = 502;
+        throw error;
+      }
+
+      await Media.updateOne(
+        { _id: media._id, permanentDeleteInProgress: true },
+        { $set: { storageDeletedAt: new Date() } }
+      );
+    }
+
+    // Share links point at Media through mediaId and must not outlive it.
+    await ShareLink.deleteMany({ mediaId: media._id });
+
+    const result = await Media.deleteOne({
+      _id: media._id,
+      user: userId,
+      isDeleted: true,
+      permanentDeleteInProgress: true,
+    });
+    if (result.deletedCount !== 1) {
+      const error = new Error("Failed to permanently delete media metadata");
+      error.status = 500;
+      throw error;
+    }
+
+    return { message: "File permanently deleted" };
+  } catch (error) {
+    // Release the claim for retries. If storage was already removed, its
+    // persistent marker prevents a retry from attempting to restore or remove
+    // it again; the retry resumes database cleanup.
+    await Media.updateOne(
+      { _id: media._id, permanentDeleteInProgress: true },
+      { $set: { permanentDeleteInProgress: false } }
+    );
+    throw error;
+  }
+};
+
 module.exports = {
   getDownloadUrl,
+  getTrashedMedia,
+  restoreMedia,
+  permanentlyDeleteMedia,
   uploadMedia,
   getUserMedia,
   deleteMedia,

@@ -54,7 +54,7 @@ const ActionMenu = ({ onRename, onDelete, onShare, onDownload }) => {
                     </button>
                     <div style={{ height: '1px', backgroundColor: '#e0e0e0', margin: '4px 0' }}></div>
                     <button onClick={() => handleAction(onDelete)} className="px-3 py-1 hover:bg-gray-50 text-left text-red-600">
-                        Delete
+                        Move to Trash
                     </button>
                 </div>
             )}

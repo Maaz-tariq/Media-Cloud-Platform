@@ -34,6 +34,7 @@ const Dashboard = () => {
     type, setType,
     page, setPage,
     totalPages,
+    showToast,
     handleDeleteTrigger,
     confirmDelete,
     cancelDelete,
@@ -134,8 +135,17 @@ const Dashboard = () => {
                         </button>
 
                         <nav className="flex flex-col gap-1">
-                            <button className="flex items-center gap-3 px-4 py-2.5 bg-blue-50 text-blue-600 font-bold rounded-xl text-left text-sm w-full">
+                            <button
+                                onClick={() => { navigate('/dashboard'); if (window.innerWidth < 768) setIsSidebarOpen(false); }}
+                                className="flex items-center gap-3 px-4 py-2.5 bg-blue-50 text-blue-600 font-bold rounded-xl text-left text-sm w-full"
+                            >
                                 <span>📂</span> All Files
+                            </button>
+                            <button
+                                onClick={() => { navigate('/dashboard/trash'); if (window.innerWidth < 768) setIsSidebarOpen(false); }}
+                                className="flex items-center gap-3 px-4 py-2.5 text-gray-600 hover:bg-gray-50 font-semibold rounded-xl text-left text-sm w-full"
+                            >
+                                <span>🗑️</span> Trash
                             </button>
                         </nav>
                     </div>

@@ -26,6 +26,11 @@ export const deleteMedia = async (id) => {
     return response.data;
 };
 
+export const getTrash = async (params) => {
+    const response = await api.get('/media/trash', { params });
+    return response.data;
+};
+
 
 export const getDownloadUrl = async (id) => {
     const response = await api.get(`/media/${id}/download-url`);
@@ -41,5 +46,15 @@ export const createShareLink = async (mediaId, expiresInDays = null) => {
 
 export const getShareMetadata = async (token) => {
     const response = await api.get(`/public/shares/${token}`);
+    return response.data;
+};
+
+export const restoreMedia = async (id) => {
+    const response = await api.patch(`/media/${id}/restore`);
+    return response.data;
+};
+
+export const permanentlyDeleteMedia = async (id) => {
+    const response = await api.delete(`/media/${id}/permanent`);
     return response.data;
 };
