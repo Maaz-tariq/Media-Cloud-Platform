@@ -58,3 +58,13 @@ export const permanentlyDeleteMedia = async (id) => {
     const response = await api.delete(`/media/${id}/permanent`);
     return response.data;
 };
+
+export const setFavorite = async (id, isFavorite) => {
+    const response = await api.patch(`/media/${id}/favorite`, { isFavorite });
+    return response.data;
+};
+
+export const getFavorites = async (params) => {
+    const response = await api.get('/media/favorites', { params });
+    return response.data;
+};

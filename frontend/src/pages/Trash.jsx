@@ -107,6 +107,7 @@ const Trash = () => {
                 <div className="px-6 py-5 border-b border-gray-50"><span className="text-black font-extrabold text-xl tracking-tight">Media Cloud</span></div>
                 <nav className="p-4 flex flex-col gap-1">
                     <button onClick={() => navigate('/dashboard')} className="px-4 py-2.5 text-gray-600 hover:bg-gray-50 font-semibold rounded-xl text-left text-sm">All Files</button>
+                    <button onClick={() => navigate('/dashboard/favorites')} className="px-4 py-2.5 text-gray-600 hover:bg-gray-50 font-semibold rounded-xl text-left text-sm">Favorites</button>
                     <button aria-current="page" className="px-4 py-2.5 bg-red-50 text-red-600 font-bold rounded-xl text-left text-sm">Trash</button>
                 </nav>
             </aside>

@@ -11,7 +11,7 @@ import Pagination from '../components/Pagination';
 import { SkeletonGrid } from '../components/SkeletonGrid';
 import { useMedia } from '../hooks/useMedia';
 import DeleteConfirmModal from '../components/DeleteConfirmModal';
-import { getDownloadUrl } from '../services/mediaService';
+import { getDownloadUrl, setFavorite } from '../services/mediaService';
 
 const Dashboard = () => {
     const { user, logout } = useContext(AuthContext);
@@ -42,6 +42,7 @@ const Dashboard = () => {
     deleteTarget,
     handleUploadSuccess,
     handleRenameSuccess,
+    setMediaList,
 } = useMedia();
 
     const handleSearchChange = (e) => {
@@ -82,6 +83,16 @@ const Dashboard = () => {
         } catch (error) {
             console.error("Download failed:", error);
             alert("Failed to download file.");
+        }
+    };
+
+    const handleFavoriteTrigger = async (mediaItem) => {
+        try {
+            const { media } = await setFavorite(mediaItem._id, !mediaItem.isFavorite);
+            setMediaList((items) => items.map((item) => item._id === media._id ? media : item));
+            showToast(media.isFavorite ? 'Added to Favorites.' : 'Removed from Favorites.');
+        } catch (error) {
+            showToast('Unable to update Favorites.');
         }
     };
 
@@ -140,6 +151,12 @@ const Dashboard = () => {
                                 className="flex items-center gap-3 px-4 py-2.5 bg-blue-50 text-blue-600 font-bold rounded-xl text-left text-sm w-full"
                             >
                                 <span>📂</span> All Files
+                            </button>
+                            <button
+                                onClick={() => { navigate('/dashboard/favorites'); if (window.innerWidth < 768) setIsSidebarOpen(false); }}
+                                className="flex items-center gap-3 px-4 py-2.5 text-gray-600 hover:bg-gray-50 font-semibold rounded-xl text-left text-sm w-full"
+                            >
+                                Favorites
                             </button>
                             <button
                                 onClick={() => { navigate('/dashboard/trash'); if (window.innerWidth < 768) setIsSidebarOpen(false); }}
@@ -224,6 +241,7 @@ const Dashboard = () => {
                                     onDeleteTrigger={handleDeleteTrigger}
                                     onShareTrigger={handleShareTrigger}
                                     onDownloadTrigger={handleDownloadTrigger}
+                                    onFavoriteTrigger={handleFavoriteTrigger}
                                 />
                                 <Pagination
                                     currentPage={page}
