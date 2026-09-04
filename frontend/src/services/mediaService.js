@@ -27,17 +27,19 @@ export const deleteMedia = async (id) => {
 };
 
 
-export const createShareLink = async (mediaId) => {
+export const getDownloadUrl = async (id) => {
+    const response = await api.get(`/media/${id}/download-url`);
+    return response.data;
+};
+
+export const createShareLink = async (mediaId, expiresInDays = null) => {
     const response = await api.post(`/media/${mediaId}/shares`, { 
-        expiresInDays: null 
+        expiresInDays 
     });
     return response.data;
 };
 
-
-import axios from 'axios';
 export const getShareMetadata = async (token) => {
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-    const response = await axios.get(`${apiUrl}/public/shares/${token}`);
+    const response = await api.get(`/public/shares/${token}`);
     return response.data;
 };

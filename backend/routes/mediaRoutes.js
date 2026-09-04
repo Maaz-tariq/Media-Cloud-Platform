@@ -4,8 +4,7 @@ const router = express.Router();
 
 const protect = require("../middleware/authMiddleware");
 
-const upload = require("../middleware/uploadMiddleware");
-
+const upload = require("../middleware/uploadMiddleware")
 
 
 const {
@@ -16,7 +15,7 @@ const {
     deleteMedia,
     searchMedia,
     renameMedia,
-    
+    getDownloadUrl,
 } = require("../controllers/mediaController");
 
 router.get(
@@ -48,16 +47,10 @@ router.patch(
     renameMedia
 )
 
-router.post(
-    '/:id/share',
-     protect,
-    createShareLink
-);
-
 router.get(
-    '/public/share/:id',
-    getSharedMedia
+    "/:id/download-url",
+    protect,
+    getDownloadUrl
 );
-
 
 module.exports = router;

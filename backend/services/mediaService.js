@@ -232,7 +232,7 @@ const searchMedia = async (userId, options) => {
   };
 };
 
-const createShareLink = async (id, userId) => {
+const getDownloadUrl = async (id, userId) => {
     const mediaItem = await Media.findOne({ _id: id, user: userId });
 
     if (!mediaItem) {
@@ -241,28 +241,24 @@ const createShareLink = async (id, userId) => {
         throw error;
     }
 
-    mediaItem.isShared = true;
-    mediaItem.sharedAt = new Date();
-    await mediaItem.save();
+    // Generate signed URL using Supabase Storage
+    const { data, error: signedUrlError } = await supabase.storage
+        .from('media-files')
+        .createSignedUrl(mediaItem.storagePath, 300, {
+            download: mediaItem.fileName
+        });
 
-    return mediaItem;
-};
-
-const getSharedMedia = async (id) => {
-    const mediaItem = await Media.findById(id);
-
-    if (!mediaItem || !mediaItem.isShared) {
-        const error = new Error("This share link is invalid, expired, or private");
-        error.status = 404;
+    if (signedUrlError) {
+        const error = new Error("Failed to generate secure download URL");
+        error.status = 500;
         throw error;
     }
 
-    return mediaItem;
+    return { downloadUrl: data.signedUrl };
 };
 
 module.exports = {
-  getSharedMedia,
-  createShareLink,
+  getDownloadUrl,
   uploadMedia,
   getUserMedia,
   deleteMedia,

@@ -11,6 +11,7 @@ import Pagination from '../components/Pagination';
 import { SkeletonGrid } from '../components/SkeletonGrid';
 import { useMedia } from '../hooks/useMedia';
 import DeleteConfirmModal from '../components/DeleteConfirmModal';
+import { getDownloadUrl } from '../services/mediaService';
 
 const Dashboard = () => {
     const { user, logout } = useContext(AuthContext);
@@ -72,16 +73,15 @@ const Dashboard = () => {
         setIsShareModalOpen(true);
     };
 
-    const handleDownloadTrigger = (mediaItem) => {
-        if (mediaItem.fileUrl) {
-            window.open(mediaItem.fileUrl, '_blank');
-            return;
+    const handleDownloadTrigger = async (mediaItem) => {
+        try {
+            const { downloadUrl } = await getDownloadUrl(mediaItem._id);
+            window.open(downloadUrl, '_blank');
+            showToast("⬇️ Download started...");
+        } catch (error) {
+            console.error("Download failed:", error);
+            alert("Failed to download file.");
         }
-        const token = localStorage.getItem('token');
-        const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-        const downloadUrl = `${apiUrl}/media/${mediaItem._id}/download?token=${token}`;
-        window.open(downloadUrl, '_blank');
-        showToast("⬇️ Download started...");
     };
 
     return (
