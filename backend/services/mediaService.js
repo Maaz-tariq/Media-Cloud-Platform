@@ -1,5 +1,7 @@
 const supabase = require("../config/supabase");
 const Media = require("../models/Media");
+const Folder = require("../models/Folder");
+const mongoose = require("mongoose");
 const { ShareLink } = require("../models/ShareLink");
 const { v4: uuidv4 } = require("uuid");
 
@@ -51,10 +53,29 @@ const uploadMedia = async (file, userId) => {
 };
 
 const getUserMedia = async (userId, queryParams = {}) => {
-    const { search, sort, type, page = 1 } = queryParams;
+    const { search, sort, type, folder, page = 1 } = queryParams;
 
     // Base query: only this user's ACTIVE (non-trashed) files
     let query = { user: userId, isDeleted: { $ne: true } };
+
+    // The default listing is the root directory. MongoDB's null match includes
+    // legacy documents where the folder field does not yet exist.
+    if (folder) {
+        if (!mongoose.isValidObjectId(folder)) {
+            const error = new Error("Folder id is invalid");
+            error.status = 400;
+            throw error;
+        }
+        const ownedFolder = await Folder.exists({ _id: folder, user: userId });
+        if (!ownedFolder) {
+            const error = new Error("Folder not found");
+            error.status = 404;
+            throw error;
+        }
+        query.folder = folder;
+    } else {
+        query.folder = null;
+    }
 
     // Search Filter
     if (search) {

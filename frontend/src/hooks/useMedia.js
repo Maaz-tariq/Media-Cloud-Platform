@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { getMedia, deleteMedia } from '../services/mediaService';
 import { useDebounce } from './useDebounce';
 
-export const useMedia = () => {
+export const useMedia = (folderId = null) => {
     const [mediaList, setMediaList] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -20,11 +20,16 @@ export const useMedia = () => {
     const debouncedSearch = useDebounce(search, 500);
     const toastTimerRef = useRef(null);
 
+    // A new URL folder context always begins on its first server page.
+    useEffect(() => {
+        setPage(1);
+    }, [folderId]);
+
     const fetchMedia = useCallback(async () => {
         setLoading(true);
         setError(null);
         try {
-            const data = await getMedia({ search: debouncedSearch.trim(), sort, type, page });
+            const data = await getMedia({ search: debouncedSearch.trim(), sort, type, page, ...(folderId ? { folder: folderId } : {}) });
             setMediaList(data.media || (Array.isArray(data) ? data : []));
             setTotalPages(data.totalPages || 1);
         } catch (err) {
@@ -32,7 +37,7 @@ export const useMedia = () => {
         } finally {
             setLoading(false);
         }
-    }, [debouncedSearch, sort, type, page]);
+    }, [debouncedSearch, sort, type, page, folderId]);
 
     useEffect(() => {
         fetchMedia();

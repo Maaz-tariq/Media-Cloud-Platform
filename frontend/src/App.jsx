@@ -4,6 +4,7 @@ import Register from './pages/Register';
 import Dashboard from './pages/Dashboard'; 
 import Trash from './pages/Trash';
 import Favorites from './pages/Favorites';
+import FolderView from './pages/FolderView';
 import ProtectedRoute from './components/ProtectedRoute';
 import ShareView from './pages/ShareView';
 import ErrorPage from './components/ErrorPage';
@@ -37,6 +38,7 @@ function App() {
           }
         />
         <Route path="/dashboard/favorites" element={<ProtectedRoute><Favorites /></ProtectedRoute>} />
+        <Route path="/dashboard/folder/:folderId" element={<ProtectedRoute><FolderView /></ProtectedRoute>} />
 
         <Route path="/share/:token" element={<ShareView />} />
       </Routes>

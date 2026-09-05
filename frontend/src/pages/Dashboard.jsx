@@ -1,5 +1,5 @@
 import React, { useContext, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import MediaGrid from '../components/MediaGrid';
 import UploadModal from '../components/UploadModal';
@@ -12,10 +12,14 @@ import { SkeletonGrid } from '../components/SkeletonGrid';
 import { useMedia } from '../hooks/useMedia';
 import DeleteConfirmModal from '../components/DeleteConfirmModal';
 import { getDownloadUrl, setFavorite } from '../services/mediaService';
+import FolderCard from '../components/FolderCard';
+import FolderModal from '../components/FolderModal';
+import { createFolder, deleteFolder, getFolder, getFolders, renameFolder } from '../services/folderService';
 
 const Dashboard = () => {
     const { user, logout } = useContext(AuthContext);
     const navigate = useNavigate();
+    const { folderId } = useParams();
 
     // Sidebar State
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -25,6 +29,14 @@ const Dashboard = () => {
     const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
     const [activeShareItem, setActiveShareItem] = useState(null);
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+    const [folders, setFolders] = useState([]);
+    const [currentFolder, setCurrentFolder] = useState(null);
+    const [breadcrumbs, setBreadcrumbs] = useState([]);
+    const [folderLoading, setFolderLoading] = useState(true);
+    const [folderError, setFolderError] = useState(null);
+    const [folderModal, setFolderModal] = useState(null);
+    const [folderModalError, setFolderModalError] = useState(null);
+    const [folderSaving, setFolderSaving] = useState(false);
 
     const {
     mediaList,
@@ -43,7 +55,36 @@ const Dashboard = () => {
     handleUploadSuccess,
     handleRenameSuccess,
     setMediaList,
-} = useMedia();
+} = useMedia(folderId || null);
+
+    const fetchFolderState = React.useCallback(async () => {
+        setFolderLoading(true);
+        setFolderError(null);
+        try {
+            let folder = null;
+            let trail = [];
+            if (folderId) {
+                const current = await getFolder(folderId);
+                folder = current.folder;
+                let parentId = folder.parentFolder;
+                while (parentId) {
+                    const parent = await getFolder(parentId);
+                    trail.unshift(parent.folder);
+                    parentId = parent.folder.parentFolder;
+                }
+            }
+            const data = await getFolders(folderId || null);
+            setCurrentFolder(folder);
+            setBreadcrumbs(trail.concat(folder ? [folder] : []));
+            setFolders(data.folders || []);
+        } catch (requestError) {
+            setFolderError(requestError.response?.data?.message || 'Unable to load this folder.');
+        } finally {
+            setFolderLoading(false);
+        }
+    }, [folderId]);
+
+    React.useEffect(() => { fetchFolderState(); }, [fetchFolderState]);
 
     const handleSearchChange = (e) => {
         setSearch(e.target.value);
@@ -94,6 +135,21 @@ const Dashboard = () => {
         } catch (error) {
             showToast('Unable to update Favorites.');
         }
+    };
+
+    const submitFolderModal = async (name) => {
+        if (!folderModal) return;
+        setFolderSaving(true); setFolderModalError(null);
+        try {
+            if (folderModal.mode === 'create') await createFolder(name, folderId || null);
+            if (folderModal.mode === 'rename') await renameFolder(folderModal.folder._id, name);
+            if (folderModal.mode === 'delete') await deleteFolder(folderModal.folder._id);
+            setFolderModal(null);
+            showToast(folderModal.mode === 'delete' ? 'Folder deleted.' : folderModal.mode === 'rename' ? 'Folder renamed.' : 'Folder created.');
+            await fetchFolderState();
+        } catch (requestError) {
+            setFolderModalError(requestError.response?.data?.message || 'Unable to save folder changes.');
+        } finally { setFolderSaving(false); }
     };
 
     return (
@@ -217,19 +273,30 @@ const Dashboard = () => {
 
                 <main className="flex-1 overflow-y-auto px-4 md:px-8 py-6 w-full">
                     <div className="w-full">
-                        <div className="flex items-center justify-between mb-4">
-                            <h3 className="text-lg font-extrabold text-gray-900 tracking-tight">Your Files</h3>
+                        <div className="flex items-center justify-between mb-4 gap-4">
+                            <div className="min-w-0">
+                                <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-2 overflow-x-auto text-sm font-semibold text-gray-500">
+                                    <button onClick={() => navigate('/dashboard')} className={!folderId ? 'text-gray-900' : 'hover:text-blue-700'}>My Files</button>
+                                    {breadcrumbs.map((folder, index) => <React.Fragment key={folder._id}><span>/</span><button onClick={() => index === breadcrumbs.length - 1 ? undefined : navigate(`/dashboard/folder/${folder._id}`)} aria-current={index === breadcrumbs.length - 1 ? 'page' : undefined} className={`max-w-40 truncate ${index === breadcrumbs.length - 1 ? 'text-gray-900' : 'hover:text-blue-700'}`}>{folder.name}</button></React.Fragment>)}
+                                </nav>
+                                <h3 className="text-lg font-extrabold text-gray-900 tracking-tight">{currentFolder ? currentFolder.name : 'Your Files'}</h3>
+                            </div>
+                            <button onClick={() => { setFolderModal({ mode: 'create' }); setFolderModalError(null); }} className="shrink-0 rounded-xl bg-gray-900 px-4 py-2 text-sm font-bold text-white hover:bg-gray-800">New Folder</button>
                         </div>
 
-                        {loading && <SkeletonGrid count={8} />}
+                        {folderLoading && <p role="status" className="mb-4 text-sm font-semibold text-gray-500">Loading folders...</p>}
+                        {folderError && <div role="alert" className="mb-4 rounded-2xl border border-red-100 bg-red-50 p-5 text-red-700"><p className="font-bold">{folderError}</p><div className="mt-3 flex gap-3"><button onClick={fetchFolderState} className="rounded-xl bg-red-600 px-3 py-2 text-sm font-bold text-white">Retry</button>{folderId && <button onClick={() => navigate('/dashboard')} className="rounded-xl bg-white px-3 py-2 text-sm font-bold text-red-700">Back to My Files</button>}</div></div>}
+                        {!folderLoading && !folderError && folders.length > 0 && <section aria-label="Folders" className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{folders.map((folder) => <FolderCard key={folder._id} folder={folder} onOpen={(item) => navigate(`/dashboard/folder/${item._id}`)} onRename={(item) => { setFolderModal({ mode: 'rename', folder: item }); setFolderModalError(null); }} onDelete={(item) => { setFolderModal({ mode: 'delete', folder: item }); setFolderModalError(null); }} />)}</section>}
+
+                        {loading && !folderError && <SkeletonGrid count={8} />}
 
                         {error && <div className="bg-red-50 text-red-600 p-6 rounded-2xl text-center font-bold border border-red-100 mb-8">{error}</div>}
 
-                        {!loading && !error && mediaList.length === 0 && (
+                        {!loading && !folderLoading && !error && !folderError && mediaList.length === 0 && folders.length === 0 && (
                             <div className="text-center bg-white p-20 rounded-2xl border border-gray-100 shadow-sm mt-4">
                                 <span className="text-6xl mb-4 block">👻</span>
-                                <h3 className="text-xl font-bold text-gray-900 mb-1">Nothing is here</h3>
-                                <p className="text-gray-500 text-sm font-medium">No files found matching your criteria.</p>
+                                <h3 className="text-xl font-bold text-gray-900 mb-1">No files or folders here yet</h3>
+                                <p className="text-gray-500 text-sm font-medium">Create a folder or upload a file to get started.</p>
                             </div>
                         )}
 
@@ -258,6 +325,7 @@ const Dashboard = () => {
             <RenameModal isOpen={isRenameModalOpen} onClose={() => { setIsRenameModalOpen(false); setActiveRenameItem(null); }} mediaItem={activeRenameItem} onRenameSuccess={handleRenameSuccess} />
             <ShareModal isOpen={isShareModalOpen} onClose={() => { setIsShareModalOpen(false); setActiveShareItem(null); }} mediaItem={activeShareItem} />
             <DeleteConfirmModal isOpen={isDeleteModalOpen}  mediaItem={deleteTarget}  onConfirm={confirmDelete}  onCancel={cancelDelete} />
+            <FolderModal isOpen={Boolean(folderModal)} mode={folderModal?.mode} folder={folderModal?.folder} onClose={() => setFolderModal(null)} onSubmit={submitFolderModal} busy={folderSaving} error={folderModalError} />
         </div>
     );
 };
