@@ -114,6 +114,15 @@ const getFavoriteMedia = async (req, res) => {
   }
 };
 
+const moveMedia = async (req, res) => {
+  try {
+    const media = await mediaService.moveMedia(req.params.id, req.user._id || req.user.id, req.body?.folderId);
+    res.status(200).json({ message: "Media moved successfully", media });
+  } catch (error) {
+    res.status(error.status || error.statusCode || 500).json({ message: error.message });
+  }
+};
+
 const restoreMedia = async (req, res, next) => {
   try {
     const media = await mediaService.restoreMedia(req.params.id, req.user._id || req.user.id);
@@ -137,6 +146,7 @@ module.exports = {
   getTrashedMedia,
   setFavorite,
   getFavoriteMedia,
+  moveMedia,
   restoreMedia,
   permanentlyDeleteMedia,
   uploadMedia,

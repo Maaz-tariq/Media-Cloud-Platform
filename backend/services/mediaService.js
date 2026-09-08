@@ -333,6 +333,59 @@ const getFavoriteMedia = async (userId, queryParams = {}) => {
   return { media, currentPage: page, totalPages, totalResults };
 };
 
+const moveMedia = async (mediaId, userId, folderId) => {
+  if (!mongoose.isValidObjectId(mediaId)) {
+    const error = new Error("Media id is invalid");
+    error.status = 400;
+    throw error;
+  }
+  if (folderId === undefined) {
+    const error = new Error("folderId is required and must be a folder id or null");
+    error.status = 400;
+    throw error;
+  }
+
+  const existingMedia = await Media.findOne({ _id: mediaId, user: userId });
+  if (!existingMedia) {
+    const error = new Error("Media not found");
+    error.status = 404;
+    throw error;
+  }
+  if (existingMedia.isDeleted) {
+    const error = new Error("Trashed media cannot be moved");
+    error.status = 409;
+    throw error;
+  }
+
+  let destination = null;
+  if (folderId !== null) {
+    if (!mongoose.isValidObjectId(folderId)) {
+      const error = new Error("Folder id is invalid");
+      error.status = 400;
+      throw error;
+    }
+    destination = await Folder.findOne({ _id: folderId, user: userId });
+    if (!destination) {
+      const error = new Error("Destination folder not found");
+      error.status = 404;
+      throw error;
+    }
+  }
+
+  // This update deliberately changes only the MongoDB folder reference.
+  const media = await Media.findOneAndUpdate(
+    { _id: mediaId, user: userId, isDeleted: { $ne: true } },
+    { $set: { folder: destination ? destination._id : null } },
+    { new: true }
+  );
+  if (!media) {
+    const error = new Error("Trashed media cannot be moved");
+    error.status = 409;
+    throw error;
+  }
+  return media;
+};
+
 const restoreMedia = async (mediaId, userId) => {
   // A file whose permanent deletion has started cannot safely be restored:
   // its storage object may already be gone.
@@ -451,6 +504,7 @@ module.exports = {
   getTrashedMedia,
   setFavorite,
   getFavoriteMedia,
+  moveMedia,
   restoreMedia,
   permanentlyDeleteMedia,
   uploadMedia,

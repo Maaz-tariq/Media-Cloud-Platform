@@ -17,6 +17,7 @@ const {
     getTrashedMedia,
     setFavorite,
     getFavoriteMedia,
+    moveMedia,
     restoreMedia,
     permanentlyDeleteMedia,
 } = require("../controllers/mediaController");
@@ -48,6 +49,8 @@ router.get(
 router.get("/favorites", protect, getFavoriteMedia);
 
 router.patch("/:id/favorite", protect, setFavorite);
+
+router.patch("/:id/folder", protect, moveMedia);
 
 router.patch("/:id/restore", protect, restoreMedia);
 
