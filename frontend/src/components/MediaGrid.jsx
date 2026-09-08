@@ -1,6 +1,6 @@
 import FileCard from './FileCard';
 
-const MediaGrid = ({ media, onRenameTrigger, onDeleteTrigger, onShareTrigger, onDownloadTrigger, onFavoriteTrigger }) => {
+const MediaGrid = ({ media, onRenameTrigger, onDeleteTrigger, onShareTrigger, onDownloadTrigger, onFavoriteTrigger, onMoveTrigger }) => {
     if (!media || media.length === 0) {
         return (
             <div className="flex flex-col items-center justify-center py-20 px-4 text-center bg-white rounded-3xl border border-gray-100 shadow-sm w-full">
@@ -26,6 +26,7 @@ const MediaGrid = ({ media, onRenameTrigger, onDeleteTrigger, onShareTrigger, on
                         onShareTrigger={onShareTrigger}
                         onDownloadTrigger={onDownloadTrigger}
                         onFavoriteTrigger={onFavoriteTrigger}
+                        onMoveTrigger={onMoveTrigger}
                     />
                 </div>
             ))}

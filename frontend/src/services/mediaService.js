@@ -68,3 +68,8 @@ export const getFavorites = async (params) => {
     const response = await api.get('/media/favorites', { params });
     return response.data;
 };
+
+export const moveMedia = async (id, folderId) => {
+    const response = await api.patch(`/media/${id}/folder`, { folderId });
+    return response.data;
+};

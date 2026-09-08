@@ -1,6 +1,6 @@
 import ActionMenu from './ActionMenu';
 
-const FileCard = ({ media, onRenameTrigger, onDeleteTrigger, onShareTrigger, onDownloadTrigger, onFavoriteTrigger }) => {
+const FileCard = ({ media, onRenameTrigger, onDeleteTrigger, onShareTrigger, onDownloadTrigger, onFavoriteTrigger, onMoveTrigger }) => {
     const formatSize = (bytes) => {
         if (!bytes || bytes === 0) return '0 Bytes';
         const k = 1024;
@@ -14,6 +14,7 @@ const FileCard = ({ media, onRenameTrigger, onDeleteTrigger, onShareTrigger, onD
     const handleShare = () => onShareTrigger && onShareTrigger(media);
     const handleDownload = () => onDownloadTrigger && onDownloadTrigger(media);
     const handleFavorite = () => onFavoriteTrigger && onFavoriteTrigger(media);
+    const handleMove = () => onMoveTrigger && onMoveTrigger(media);
 
     return (
         <div className= "w-full relative flex flex-col bg-white rounded-3xl p-5 shadow-sm border border-gray-100 hover:shadow-xl transition-all duration-300">
@@ -25,6 +26,7 @@ const FileCard = ({ media, onRenameTrigger, onDeleteTrigger, onShareTrigger, onD
                     onShare={handleShare}
                     onDelete={handleDelete}
                     onFavorite={handleFavorite}
+                    onMove={handleMove}
                     isFavorite={media.isFavorite}
                 />
             </div>

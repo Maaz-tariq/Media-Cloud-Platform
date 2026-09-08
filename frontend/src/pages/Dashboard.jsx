@@ -11,10 +11,11 @@ import Pagination from '../components/Pagination';
 import { SkeletonGrid } from '../components/SkeletonGrid';
 import { useMedia } from '../hooks/useMedia';
 import DeleteConfirmModal from '../components/DeleteConfirmModal';
-import { getDownloadUrl, setFavorite } from '../services/mediaService';
+import { getDownloadUrl, setFavorite, moveMedia } from '../services/mediaService';
 import FolderCard from '../components/FolderCard';
 import FolderModal from '../components/FolderModal';
 import { createFolder, deleteFolder, getFolder, getFolders, renameFolder } from '../services/folderService';
+import MoveMediaModal from '../components/MoveMediaModal';
 
 const Dashboard = () => {
     const { user, logout } = useContext(AuthContext);
@@ -38,6 +39,12 @@ const Dashboard = () => {
     const [folderModalError, setFolderModalError] = useState(null);
     const [folderSaving, setFolderSaving] = useState(false);
 
+    // Sprint 11C State
+    const [activeMoveItem, setActiveMoveItem] = useState(null);
+    const [isMoveModalOpen, setIsMoveModalOpen] = useState(false);
+    const [isMoving, setIsMoving] = useState(false);
+    const [moveError, setMoveError] = useState(null);
+
     const {
     mediaList,
     loading, error, toast,
@@ -55,6 +62,7 @@ const Dashboard = () => {
     handleUploadSuccess,
     handleRenameSuccess,
     setMediaList,
+    fetchMedia,
 } = useMedia(folderId || null);
 
     const fetchFolderState = React.useCallback(async () => {
@@ -106,6 +114,8 @@ const Dashboard = () => {
         navigate('/login');
     };
 
+
+
     const handleRenameTrigger = (mediaItem) => {
         setActiveRenameItem(mediaItem);
         setIsRenameModalOpen(true);
@@ -114,6 +124,12 @@ const Dashboard = () => {
     const handleShareTrigger = (mediaItem) => {
         setActiveShareItem(mediaItem);
         setIsShareModalOpen(true);
+    };
+
+    const handleMoveTrigger = (mediaItem) => {
+        setActiveMoveItem(mediaItem);
+        setIsMoveModalOpen(true);
+        setMoveError(null);
     };
 
     const handleDownloadTrigger = async (mediaItem) => {
@@ -150,6 +166,26 @@ const Dashboard = () => {
         } catch (requestError) {
             setFolderModalError(requestError.response?.data?.message || 'Unable to save folder changes.');
         } finally { setFolderSaving(false); }
+    };
+
+    const handleMoveSubmit = async (destinationFolderId) => {
+        if (!activeMoveItem) return;
+        setIsMoving(true);
+        setMoveError(null);
+        try {
+            await moveMedia(activeMoveItem._id, destinationFolderId);
+            setIsMoveModalOpen(false);
+            setActiveMoveItem(null);
+            showToast("📁 File moved successfully!");
+            if (String(destinationFolderId) !== String(folderId || null)) {
+                if (mediaList.length === 1 && page > 1) setPage(p => p - 1);
+                else fetchMedia();
+            }
+        } catch (err) {
+            setMoveError(err.response?.data?.message || 'Unable to move file.');
+        } finally {
+            setIsMoving(false);
+        }
     };
 
     return (
@@ -309,6 +345,7 @@ const Dashboard = () => {
                                     onShareTrigger={handleShareTrigger}
                                     onDownloadTrigger={handleDownloadTrigger}
                                     onFavoriteTrigger={handleFavoriteTrigger}
+                                    onMoveTrigger={handleMoveTrigger}
                                 />
                                 <Pagination
                                     currentPage={page}
@@ -326,6 +363,7 @@ const Dashboard = () => {
             <ShareModal isOpen={isShareModalOpen} onClose={() => { setIsShareModalOpen(false); setActiveShareItem(null); }} mediaItem={activeShareItem} />
             <DeleteConfirmModal isOpen={isDeleteModalOpen}  mediaItem={deleteTarget}  onConfirm={confirmDelete}  onCancel={cancelDelete} />
             <FolderModal isOpen={Boolean(folderModal)} mode={folderModal?.mode} folder={folderModal?.folder} onClose={() => setFolderModal(null)} onSubmit={submitFolderModal} busy={folderSaving} error={folderModalError} />
+            <MoveMediaModal isOpen={isMoveModalOpen} onClose={() => { setIsMoveModalOpen(false); setActiveMoveItem(null); }} media={activeMoveItem} onMove={handleMoveSubmit} busy={isMoving} error={moveError} />
         </div>
     );
 };

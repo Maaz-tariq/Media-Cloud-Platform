@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 
-const ActionMenu = ({ onRename, onDelete, onShare, onDownload, onFavorite, isFavorite }) => {
+const ActionMenu = ({ onRename, onDelete, onShare, onDownload, onFavorite, onMove, isFavorite }) => {
     const [isOpen, setIsOpen] = useState(false);
     const menuRef = useRef(null);
 
@@ -51,6 +51,9 @@ const ActionMenu = ({ onRename, onDelete, onShare, onDownload, onFavorite, isFav
                     </button>}
                     {onShare && <button onClick={() => handleAction(onShare)} className="px-3 py-1 hover:bg-gray-50 text-left">
                         Share
+                    </button>}
+                    {onMove && <button onClick={() => handleAction(onMove)} className="px-3 py-1 hover:bg-gray-50 text-left">
+                        Move
                     </button>}
                     {onFavorite && <button onClick={() => handleAction(onFavorite)} className="px-3 py-1 hover:bg-gray-50 text-left">
                         {isFavorite ? 'Remove from Favorites' : 'Add to Favorites'}
