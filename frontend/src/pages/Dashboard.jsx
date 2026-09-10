@@ -53,24 +53,23 @@ const Dashboard = () => {
     const [moveFolderError, setMoveFolderError] = useState(null);
 
     const {
-    mediaList,
-    loading, error, toast,
-    search, setSearch,
-    sort, setSort,
-    type, setType,
-    page, setPage,
-    totalPages,
-    showToast,
-    handleDeleteTrigger,
-    confirmDelete,
-    cancelDelete,
-    isDeleteModalOpen,
-    deleteTarget,
-    handleUploadSuccess,
-    handleRenameSuccess,
-    setMediaList,
-    fetchMedia,
-} = useMedia(folderId || null);
+        mediaList,
+        loading, error, toast,
+        sort, setSort,
+        type, setType,
+        page, setPage,
+        totalPages,
+        showToast,
+        handleDeleteTrigger,
+        confirmDelete,
+        cancelDelete,
+        isDeleteModalOpen,
+        deleteTarget,
+        handleUploadSuccess,
+        handleRenameSuccess,
+        setMediaList,
+        fetchMedia,
+    } = useMedia(folderId || null);
 
     const fetchFolderState = React.useCallback(async () => {
         setFolderLoading(true);
@@ -95,10 +94,6 @@ const Dashboard = () => {
     }, [folderId]);
 
     React.useEffect(() => { fetchFolderState(); }, [fetchFolderState]);
-
-    const handleSearchChange = (e) => {
-        setSearch(e.target.value);
-    };
 
     const handleSortChange = (newSort) => {
         setSort(newSort);

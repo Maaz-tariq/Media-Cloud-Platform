@@ -13,7 +13,7 @@ export const useMedia = (folderId = null) => {
     const [totalPages, setTotalPages] = useState(1);
     const [toast, setToast] = useState(null);
 
-    // NEW: delete confirmation modal state
+    // delete confirmation modal state
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
@@ -49,8 +49,15 @@ export const useMedia = (folderId = null) => {
 
     useEffect(() => {
         fetchMedia();
-        return () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); };
     }, [fetchMedia]);
+
+    useEffect(() => {
+        return () => {
+            if (toastTimerRef.current) {
+                clearTimeout(toastTimerRef.current);
+            }
+        };
+    }, []);
 
     const showToast = (message) => {
         setToast(message);

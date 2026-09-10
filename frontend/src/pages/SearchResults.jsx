@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import axios from 'axios';
+import api from '../api/axios';
 import { AuthContext } from '../context/AuthContext';
 import FileCard from '../components/FileCard';
 import FolderCard from '../components/FolderCard';
@@ -32,9 +32,8 @@ const SearchResults = () => {
             setLoading(true);
             setError(null);
             try {
-                const token = localStorage.getItem('token');
-                const res = await axios.get(`http://localhost:5000/api/search?q=${encodeURIComponent(query)}`, {
-                    headers: { Authorization: `Bearer ${token}` }
+                const res = await api.get('/search', {
+                    params: { q: query }
                 });
                 setFolders(res.data.folders || []);
                 setMedia(res.data.media || []);
@@ -211,7 +210,7 @@ const SearchResults = () => {
                                                         <FolderCard
                                                             key={folder._id}
                                                             folder={folder}
-                                                            onClick={() => navigate(`/dashboard/folder/${folder._id}`)}
+                                                            onOpen={() => navigate(`/dashboard/folder/${folder._id}`)}
                                                             onRename={() => {}}
                                                             onDelete={() => {}}
                                                             onMove={() => {}}
@@ -228,13 +227,8 @@ const SearchResults = () => {
                                                     {media.map((item) => (
                                                         <FileCard
                                                             key={item._id}
-                                                            mediaItem={item}
-                                                            onDelete={() => {}}
-                                                            onRename={() => {}}
-                                                            onFavorite={() => {}}
-                                                            onShare={() => {}}
-                                                            onMove={() => {}}
-                                                            onDownload={() => handleDownloadTrigger(item)}
+                                                            media={item}
+                                                            onDownloadTrigger={handleDownloadTrigger}
                                                         />
                                                     ))}
                                                 </div>
