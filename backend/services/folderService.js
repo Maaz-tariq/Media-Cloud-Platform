@@ -89,14 +89,50 @@ const renameFolder = async (folderId, userId, name) => {
 
 const deleteFolder = async (folderId, userId) => {
   const folder = await findOwnedFolder(folderId, userId);
-  const [hasChildren, hasMedia] = await Promise.all([
-    Folder.exists({ user: userId, parentFolder: folder._id }),
-    Media.exists({ user: userId, folder: folder._id }),
-  ]);
-  if (hasChildren || hasMedia) fail("Only empty folders can be deleted", 409);
-  const result = await Folder.deleteOne({ _id: folder._id, user: userId });
-  if (result.deletedCount !== 1) fail("Folder not found", 404);
-  return { message: "Folder deleted" };
+
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const hasChildren = await Folder.exists({
+      user: userId,
+      parentFolder: folder._id
+    }).session(session);
+
+    const hasActiveMedia = await Media.exists({
+      user: userId,
+      folder: folder._id,
+      isDeleted: { $ne: true }
+    }).session(session);
+
+    if (hasChildren || hasActiveMedia) {
+      throw new ApiError(409, "Only empty folders can be deleted");
+    }
+
+    // Detach TRASHED media so they don't become orphaned when restored
+    await Media.updateMany(
+      { user: userId, folder: folder._id, isDeleted: true },
+      { $set: { folder: null } },
+      { session }
+    );
+
+    const result = await Folder.deleteOne(
+      { _id: folder._id, user: userId },
+      { session }
+    );
+
+    if (result.deletedCount !== 1) {
+      throw new ApiError(404, "Folder not found");
+    }
+
+    await session.commitTransaction();
+    return { message: "Folder deleted" };
+  } catch (error) {
+    await session.abortTransaction();
+    throw error;
+  } finally {
+    await session.endSession();
+  }
 };
 
 const moveFolder = async (folderId, userId, parentFolderId) => {
