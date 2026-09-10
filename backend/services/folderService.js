@@ -54,8 +54,25 @@ const listFolders = async (userId, parentFolder) => {
   return { folders, currentParent: parent?._id || null };
 };
 
-const getFolder = (folderId, userId) => findOwnedFolder(folderId, userId);
+const getFolder = async (folderId, userId) => {
+  const folder = await findOwnedFolder(folderId, userId);
 
+  // Resolve breadcrumbs safely with a depth limit
+  const path = [];
+  let currentParentId = folder.parentFolder;
+  let depth = 0;
+  const MAX_DEPTH = 50;
+
+  while (currentParentId && depth < MAX_DEPTH) {
+    const parentFolder = await Folder.findOne({ _id: currentParentId, user: userId });
+    if (!parentFolder) break;
+    path.unshift(parentFolder);
+    currentParentId = parentFolder.parentFolder;
+    depth++;
+  }
+
+  return { folder, path };
+};
 const renameFolder = async (folderId, userId, name) => {
   const folder = await findOwnedFolder(folderId, userId);
   const normalizedName = validateName(name);
@@ -82,4 +99,54 @@ const deleteFolder = async (folderId, userId) => {
   return { message: "Folder deleted" };
 };
 
-module.exports = { createFolder, listFolders, getFolder, renameFolder, deleteFolder };
+const moveFolder = async (folderId, userId, parentFolderId) => {
+  const folder = await findOwnedFolder(folderId, userId);
+
+  let destination = null;
+  if (parentFolderId !== undefined && parentFolderId !== null) {
+    destination = await findOwnedFolder(parentFolderId, userId);
+  }
+
+  const destinationId = destination ? String(destination._id) : null;
+  const sourceIdStr = String(folder._id);
+
+  if (destinationId === sourceIdStr) {
+    fail("Cannot move a folder into itself", 409);
+  }
+
+  // Cycle detection: Walk up from destination to root. If we hit sourceId, it's a cycle.
+  let currentId = destinationId;
+  let depth = 0;
+  const MAX_DEPTH = 50;
+  while (currentId && depth < MAX_DEPTH) {
+    if (currentId === sourceIdStr) {
+      fail("Cannot move a folder into its own descendant", 409);
+    }
+    const currentFolder = await Folder.findOne({ _id: currentId, user: userId });
+    if (!currentFolder) break;
+    currentId = currentFolder.parentFolder ? String(currentFolder.parentFolder) : null;
+    depth++;
+  }
+
+  if (depth >= MAX_DEPTH) {
+    fail("Folder hierarchy too deep or corrupted", 400);
+  }
+
+  // Avoid duplicate sibling name
+  if (String(folder.parentFolder) !== destinationId) {
+    await ensureUniqueName(folder.name, userId, destination ? destination._id : null, folder._id);
+  } else {
+    // Already in this folder
+    return folder;
+  }
+
+  try {
+    folder.parentFolder = destination ? destination._id : null;
+    return await folder.save();
+  } catch (error) {
+    if (error.code === 11000) fail("A folder with this name already exists here", 409);
+    throw error;
+  }
+};
+
+module.exports = { createFolder, listFolders, getFolder, renameFolder, deleteFolder, moveFolder };

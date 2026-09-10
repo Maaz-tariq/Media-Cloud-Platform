@@ -16,8 +16,9 @@ const createFolder = respond(async (req) => {
 }, 201);
 
 const listFolders = respond(async (req) => folderService.listFolders(userIdFor(req), req.query.parentFolder));
-const getFolder = respond(async (req) => ({ folder: await folderService.getFolder(req.params.id, userIdFor(req)) }));
+const getFolder = respond(async (req) => await folderService.getFolder(req.params.id, userIdFor(req)));
 const renameFolder = respond(async (req) => ({ message: "Folder renamed", folder: await folderService.renameFolder(req.params.id, userIdFor(req), req.body?.name) }));
 const deleteFolder = respond(async (req) => folderService.deleteFolder(req.params.id, userIdFor(req)));
+const moveFolder = respond(async (req) => ({ message: "Folder moved", folder: await folderService.moveFolder(req.params.id, userIdFor(req), req.body?.parentFolder) }));
 
-module.exports = { createFolder, listFolders, getFolder, renameFolder, deleteFolder };
+module.exports = { createFolder, listFolders, getFolder, renameFolder, deleteFolder, moveFolder };

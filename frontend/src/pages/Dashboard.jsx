@@ -14,8 +14,9 @@ import DeleteConfirmModal from '../components/DeleteConfirmModal';
 import { getDownloadUrl, setFavorite, moveMedia } from '../services/mediaService';
 import FolderCard from '../components/FolderCard';
 import FolderModal from '../components/FolderModal';
-import { createFolder, deleteFolder, getFolder, getFolders, renameFolder } from '../services/folderService';
+import { createFolder, deleteFolder, getFolder, getFolders, renameFolder, moveFolder } from '../services/folderService';
 import MoveMediaModal from '../components/MoveMediaModal';
+import MoveFolderModal from '../components/MoveFolderModal';
 
 const Dashboard = () => {
     const { user, logout } = useContext(AuthContext);
@@ -44,6 +45,12 @@ const Dashboard = () => {
     const [isMoveModalOpen, setIsMoveModalOpen] = useState(false);
     const [isMoving, setIsMoving] = useState(false);
     const [moveError, setMoveError] = useState(null);
+
+    // Sprint 11D State
+    const [activeFolderMoveItem, setActiveFolderMoveItem] = useState(null);
+    const [isMoveFolderModalOpen, setIsMoveFolderModalOpen] = useState(false);
+    const [isMovingFolder, setIsMovingFolder] = useState(false);
+    const [moveFolderError, setMoveFolderError] = useState(null);
 
     const {
     mediaList,
@@ -74,12 +81,7 @@ const Dashboard = () => {
             if (folderId) {
                 const current = await getFolder(folderId);
                 folder = current.folder;
-                let parentId = folder.parentFolder;
-                while (parentId) {
-                    const parent = await getFolder(parentId);
-                    trail.unshift(parent.folder);
-                    parentId = parent.folder.parentFolder;
-                }
+                trail = current.path || [];
             }
             const data = await getFolders(folderId || null);
             setCurrentFolder(folder);
@@ -130,6 +132,12 @@ const Dashboard = () => {
         setActiveMoveItem(mediaItem);
         setIsMoveModalOpen(true);
         setMoveError(null);
+    };
+
+    const handleFolderMoveTrigger = (folderItem) => {
+        setActiveFolderMoveItem(folderItem);
+        setIsMoveFolderModalOpen(true);
+        setMoveFolderError(null);
     };
 
     const handleDownloadTrigger = async (mediaItem) => {
@@ -185,6 +193,26 @@ const Dashboard = () => {
             setMoveError(err.response?.data?.message || 'Unable to move file.');
         } finally {
             setIsMoving(false);
+        }
+    };
+
+    const handleFolderMoveSubmit = async (destinationFolderId) => {
+        if (!activeFolderMoveItem) return;
+        setIsMovingFolder(true);
+        setMoveFolderError(null);
+        try {
+            await moveFolder(activeFolderMoveItem._id, destinationFolderId);
+            setIsMoveFolderModalOpen(false);
+            setActiveFolderMoveItem(null);
+            showToast("📁 Folder moved successfully!");
+
+            if (String(destinationFolderId) !== String(folderId || null)) {
+                await fetchFolderState();
+            }
+        } catch (err) {
+            setMoveFolderError(err.response?.data?.message || 'Unable to move folder.');
+        } finally {
+            setIsMovingFolder(false);
         }
     };
 
@@ -322,7 +350,7 @@ const Dashboard = () => {
 
                         {folderLoading && <p role="status" className="mb-4 text-sm font-semibold text-gray-500">Loading folders...</p>}
                         {folderError && <div role="alert" className="mb-4 rounded-2xl border border-red-100 bg-red-50 p-5 text-red-700"><p className="font-bold">{folderError}</p><div className="mt-3 flex gap-3"><button onClick={fetchFolderState} className="rounded-xl bg-red-600 px-3 py-2 text-sm font-bold text-white">Retry</button>{folderId && <button onClick={() => navigate('/dashboard')} className="rounded-xl bg-white px-3 py-2 text-sm font-bold text-red-700">Back to My Files</button>}</div></div>}
-                        {!folderLoading && !folderError && folders.length > 0 && <section aria-label="Folders" className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{folders.map((folder) => <FolderCard key={folder._id} folder={folder} onOpen={(item) => navigate(`/dashboard/folder/${item._id}`)} onRename={(item) => { setFolderModal({ mode: 'rename', folder: item }); setFolderModalError(null); }} onDelete={(item) => { setFolderModal({ mode: 'delete', folder: item }); setFolderModalError(null); }} />)}</section>}
+                        {!folderLoading && !folderError && folders.length > 0 && <section aria-label="Folders" className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{folders.map((folder) => <FolderCard key={folder._id} folder={folder} onOpen={(item) => navigate(`/dashboard/folder/${item._id}`)} onRename={(item) => { setFolderModal({ mode: 'rename', folder: item }); setFolderModalError(null); }} onDelete={(item) => { setFolderModal({ mode: 'delete', folder: item }); setFolderModalError(null); }} onMove={(item) => handleFolderMoveTrigger(item)} />)}</section>}
 
                         {loading && !folderError && <SkeletonGrid count={8} />}
 
@@ -364,6 +392,7 @@ const Dashboard = () => {
             <DeleteConfirmModal isOpen={isDeleteModalOpen}  mediaItem={deleteTarget}  onConfirm={confirmDelete}  onCancel={cancelDelete} />
             <FolderModal isOpen={Boolean(folderModal)} mode={folderModal?.mode} folder={folderModal?.folder} onClose={() => setFolderModal(null)} onSubmit={submitFolderModal} busy={folderSaving} error={folderModalError} />
             <MoveMediaModal isOpen={isMoveModalOpen} onClose={() => { setIsMoveModalOpen(false); setActiveMoveItem(null); }} media={activeMoveItem} onMove={handleMoveSubmit} busy={isMoving} error={moveError} />
+            <MoveFolderModal isOpen={isMoveFolderModalOpen} onClose={() => { setIsMoveFolderModalOpen(false); setActiveFolderMoveItem(null); }} folderToMove={activeFolderMoveItem} onMove={handleFolderMoveSubmit} busy={isMovingFolder} error={moveFolderError} />
         </div>
     );
 };
