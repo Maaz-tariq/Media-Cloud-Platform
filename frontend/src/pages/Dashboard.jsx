@@ -98,17 +98,14 @@ const Dashboard = () => {
 
     const handleSearchChange = (e) => {
         setSearch(e.target.value);
-        setPage(1);
     };
 
     const handleSortChange = (newSort) => {
         setSort(newSort);
-        setPage(1);
     };
 
     const handleTypeChange = (newType) => {
         setType(newType);
-        setPage(1);
     };
 
     const handleLogout = () => {
@@ -320,13 +317,26 @@ const Dashboard = () => {
                             )}
                         </div>
 
-                        <input
-                            type="text"
-                            placeholder="Search files..."
-                            value={search}
-                            onChange={handleSearchChange}
-                            className="w-full px-5 py-2 rounded-full bg-slate-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm shadow-inner"
-                        />
+                        <div className="flex-1 max-w-2xl w-full mx-auto md:ml-8 md:mr-8 relative group">
+                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                            <span className="text-gray-400 group-focus-within:text-blue-500 transition-colors">🔍</span>
+                        </div>
+                        <form onSubmit={(e) => {
+                            e.preventDefault();
+                            const val = e.target.elements.q.value;
+                            if (val.trim()) {
+                                navigate(`/dashboard/search?q=${encodeURIComponent(val.trim())}`);
+                            }
+                        }}>
+                            <input
+                                name="q"
+                                type="text"
+                                placeholder="Search globally (Press Enter)..."
+                                className="w-full px-10 py-2.5 rounded-2xl bg-slate-50 border border-gray-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-medium text-sm transition-all shadow-sm"
+                            />
+                        </form>
+                    </div>
+
                     </div>
 
                     <div className="flex items-center gap-3 text-sm w-full md:w-auto justify-end">

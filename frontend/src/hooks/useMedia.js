@@ -23,7 +23,15 @@ export const useMedia = (folderId = null) => {
     // A new URL folder context always begins on its first server page.
     useEffect(() => {
         setPage(1);
+        setSearch("");
+        setType("");
+        setSort("newest");
     }, [folderId]);
+
+    // Changing the search query, sort, or type must reset pagination to page 1
+    useEffect(() => {
+        setPage(1);
+    }, [debouncedSearch, sort, type]);
 
     const fetchMedia = useCallback(async () => {
         setLoading(true);

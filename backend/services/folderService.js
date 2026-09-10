@@ -185,4 +185,12 @@ const moveFolder = async (folderId, userId, parentFolderId) => {
   }
 };
 
-module.exports = { createFolder, listFolders, getFolder, renameFolder, deleteFolder, moveFolder };
+const searchFolders = async (userId, search) => {
+  if (!search || !search.trim()) return [];
+  return await Folder.find({
+    user: userId,
+    name: { $regex: search.trim(), $options: 'i' }
+  }).limit(20);
+};
+
+module.exports = { createFolder, listFolders, getFolder, renameFolder, deleteFolder, moveFolder, searchFolders };

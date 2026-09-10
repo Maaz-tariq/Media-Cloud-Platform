@@ -8,6 +8,7 @@ const connectDB = require("./config/db");
 const mediaRoutes = require("./routes/mediaRoutes");
 const shareRoutes = require('./routes/shareRoutes');
 const folderRoutes = require("./routes/folderRoutes");
+const searchRoutes = require("./routes/searchRoutes");
 
 connectDB();
 
@@ -33,6 +34,7 @@ app.get("/api/profile", protect, (req, res) => {
 
 app.use("/api/media", mediaRoutes);
 app.use("/api/folders", folderRoutes);
+app.use("/api/search", searchRoutes);
 
 app.use('/api', shareRoutes);
 
