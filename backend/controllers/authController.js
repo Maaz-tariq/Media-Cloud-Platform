@@ -68,7 +68,6 @@ const loginUser = async (req, res) => {
         }
 
         // Generate JWT
-        console.log("Signing Secret:", process.env.JWT_SECRET);
         const token = jwt.sign(
             {
                 userId: user._id

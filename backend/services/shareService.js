@@ -7,7 +7,7 @@ const ApiError = require('../utils/ApiError'); // Adjust path as needed
 
 const createShareLink = async (userId, mediaId, expiresInDays) => {
 
-  const media = await Media.findOne({ _id: mediaId, user: userId });
+  const media = await Media.findOne({ _id: mediaId, user: userId, isDeleted: { $ne: true } });
   if (!media) {
     throw new ApiError(404, "Media not found or permission denied");
   }
@@ -49,12 +49,16 @@ const createShareLink = async (userId, mediaId, expiresInDays) => {
 const validateShareLink = async (token) => {
   
   const link = await ShareLink.findOne({ token })
-    .populate('mediaId', 'fileName fileSize mediaType fileUrl');
+    .populate('mediaId', 'fileName fileSize mediaType fileUrl storagePath isDeleted');
 
   if (!link) throw new ApiError(404, "Share link not found");
   if (!link.isActive) throw new ApiError(410, "This share link has been revoked");
   if (link.expiresAt && link.expiresAt < new Date()) {
     throw new ApiError(410, "This share link has expired");
+  }
+  // Reject if the underlying media has been moved to Trash
+  if (!link.mediaId || link.mediaId.isDeleted) {
+    throw new ApiError(410, "The file this link points to is no longer available");
   }
 
   return link;

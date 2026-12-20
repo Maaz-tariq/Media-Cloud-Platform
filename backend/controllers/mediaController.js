@@ -3,7 +3,8 @@ const mediaService = require("../services/mediaService");
 const uploadMedia = async (req, res) => {
   try {
     const userId = req.user.id || req.user._id;
-    const media = await mediaService.uploadMedia(req.file, userId);
+    const folderId = req.body?.folderId || null;
+    const media = await mediaService.uploadMedia(req.file, userId, folderId);
     
     res.status(201).json({
       message: "Upload Successful",
@@ -76,45 +77,79 @@ const searchMedia = async (req, res, next) => {
   }
 };
 
-const createShareLink = async (req, res, next) => {
+const getDownloadUrl = async (req, res, next) => {
     try {
         const { id } = req.params;
         const userId = req.user._id || req.user.id;
-
-        const media = await mediaService.createShareLink(id, userId);
-
-        // Construct the full URL pointing to your frontend deployment
-        // In production, this would use an environment variable like process.env.FRONTEND_URL
-        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
-        const shareUrl = `${frontendUrl}/share/${media._id}`;
-
-        res.status(200).json({
-            success: true,
-            message: "Share link generated successfully",
-            link: shareUrl
-        });
+        const { downloadUrl } = await mediaService.getDownloadUrl(id, userId);
+        res.status(200).json({ downloadUrl });
     } catch (error) {
         next(error);
     }
 };
 
-const getSharedMedia = async (req, res, next) => {
+const getTrashedMedia = async (req, res, next) => {
     try {
-        const { id } = req.params;
-        const media = await mediaService.getSharedMedia(id);
-
-        res.status(200).json({
-            success: true,
-            media
-        });
+        const data = await mediaService.getTrashedMedia(req.user._id, req.query);
+        res.status(200).json(data);
     } catch (error) {
         next(error);
     }
+};
+
+const setFavorite = async (req, res) => {
+  try {
+    const media = await mediaService.setFavorite(req.params.id, req.user._id || req.user.id, req.body.isFavorite);
+    res.status(200).json({ message: media.isFavorite ? "Media added to Favorites" : "Media removed from Favorites", media });
+  } catch (error) {
+    res.status(error.status || 500).json({ message: error.message });
+  }
+};
+
+const getFavoriteMedia = async (req, res) => {
+  try {
+    const data = await mediaService.getFavoriteMedia(req.user._id || req.user.id, req.query);
+    res.status(200).json(data);
+  } catch (error) {
+    res.status(error.status || 500).json({ message: error.message });
+  }
+};
+
+const moveMedia = async (req, res) => {
+  try {
+    const media = await mediaService.moveMedia(req.params.id, req.user._id || req.user.id, req.body?.folderId);
+    res.status(200).json({ message: "Media moved successfully", media });
+  } catch (error) {
+    res.status(error.status || error.statusCode || 500).json({ message: error.message });
+  }
+};
+
+const restoreMedia = async (req, res, next) => {
+  try {
+    const media = await mediaService.restoreMedia(req.params.id, req.user._id || req.user.id);
+    res.status(200).json({ message: "Media restored successfully", media });
+  } catch (error) {
+    res.status(error.status || error.statusCode || 500).json({ message: error.message });
+  }
+};
+
+const permanentlyDeleteMedia = async (req, res, next) => {
+  try {
+    const result = await mediaService.permanentlyDeleteMedia(req.params.id, req.user._id || req.user.id);
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(error.status || error.statusCode || 500).json({ message: error.message });
+  }
 };
 
 module.exports = {
-  getSharedMedia,
-  createShareLink,
+  getDownloadUrl,
+  getTrashedMedia,
+  setFavorite,
+  getFavoriteMedia,
+  moveMedia,
+  restoreMedia,
+  permanentlyDeleteMedia,
   uploadMedia,
   getUserMedia,
   deleteMedia,

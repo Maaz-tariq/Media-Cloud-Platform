@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { getShareMetadata } from '../services/mediaService';
 
+import { baseURL } from '../api/axios';
+
 const ShareView = () => {
     const { token } = useParams();
     const [metadata, setMetadata] = useState(null);
@@ -25,9 +27,7 @@ const ShareView = () => {
     if (loading) return <div style={{ color: '#fff', textAlign: 'center', marginTop: '50px' }}>Loading...</div>;
     if (error) return <div style={{ color: '#dc3545', textAlign: 'center', marginTop: '50px' }}>{error}</div>;
 
-    
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-    const backendDownloadUrl = `${apiUrl}/public/shares/${token}/download`;
+    const backendDownloadUrl = `${baseURL}/public/shares/${token}/download`;
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', backgroundColor: '#121212', color: '#fff', padding: '20px' }}>

@@ -1,6 +1,6 @@
 import ActionMenu from './ActionMenu';
 
-const FileCard = ({ media, onRenameTrigger, onDeleteTrigger, onShareTrigger, onDownloadTrigger }) => {
+const FileCard = ({ media, onRenameTrigger, onDeleteTrigger, onShareTrigger, onDownloadTrigger, onFavoriteTrigger, onMoveTrigger }) => {
     const formatSize = (bytes) => {
         if (!bytes || bytes === 0) return '0 Bytes';
         const k = 1024;
@@ -13,6 +13,8 @@ const FileCard = ({ media, onRenameTrigger, onDeleteTrigger, onShareTrigger, onD
     const handleDelete = () => onDeleteTrigger && onDeleteTrigger(media);
     const handleShare = () => onShareTrigger && onShareTrigger(media);
     const handleDownload = () => onDownloadTrigger && onDownloadTrigger(media);
+    const handleFavorite = () => onFavoriteTrigger && onFavoriteTrigger(media);
+    const handleMove = () => onMoveTrigger && onMoveTrigger(media);
 
     return (
         <div className= "w-full relative flex flex-col bg-white rounded-3xl p-5 shadow-sm border border-gray-100 hover:shadow-xl transition-all duration-300">
@@ -23,8 +25,13 @@ const FileCard = ({ media, onRenameTrigger, onDeleteTrigger, onShareTrigger, onD
                     onDownload={handleDownload}
                     onShare={handleShare}
                     onDelete={handleDelete}
+                    onFavorite={handleFavorite}
+                    onMove={handleMove}
+                    isFavorite={media.isFavorite}
                 />
             </div>
+
+            {media.isFavorite && <span className="absolute top-5 left-5 z-10 rounded-full bg-amber-100 px-2 py-1 text-xs font-bold text-amber-700" aria-label="Favorite">Favorite</span>}
 
     
             <div className="w-full h-32 bg-gray-50 rounded-2xl mb-4 overflow-hidden flex justify-center items-center border border-gray-100">

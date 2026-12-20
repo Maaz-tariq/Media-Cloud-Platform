@@ -4,6 +4,7 @@ import { createShareLink } from '../services/mediaService';
 
 const ShareModal = ({ isOpen, onClose, mediaItem }) => {
     const [shareLink, setShareLink] = useState('');
+    const [expiresInDays, setExpiresInDays] = useState('7');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
     const [copied, setCopied] = useState(false);
@@ -15,7 +16,7 @@ const handleGenerateLink = async () => {
             setLoading(true);
             setError(null);
             
-            const data = await createShareLink(mediaItem._id);
+            const data = await createShareLink(mediaItem._id, expiresInDays);
             
             // 💡 FIX: Use shareUrl provided by your backend
             if (!data.shareUrl) {
@@ -59,16 +60,31 @@ const handleGenerateLink = async () => {
                 {error && <div className="bg-red-50 text-red-600 p-4 rounded-2xl text-center font-bold mb-6 text-sm">{error}</div>}
                 
                 {!shareLink ? (
-                    <button 
-                        onClick={handleGenerateLink} 
-                        disabled={loading}
-                        className={`w-full px-6 py-4 font-bold rounded-full text-white transition-all shadow-md flex justify-center items-center gap-2 ${
-                            loading ? 'bg-green-400 cursor-not-allowed' : 'bg-green-500 hover:bg-green-600 hover:shadow-lg'
-                        }`}
-                    >
-                        <span>{loading ? 'Generating...' : 'Generate Share Link'}</span>
-                        {!loading && <span>🔗</span>}
-                    </button>
+                    <div className="flex flex-col gap-4">
+                        <div>
+                            <label className="block text-sm font-bold text-gray-900 mb-2">Expires In</label>
+                            <select 
+                                value={expiresInDays}
+                                onChange={(e) => setExpiresInDays(e.target.value)}
+                                className="w-full px-5 py-3 rounded-full bg-gray-50 border border-gray-200 text-gray-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
+                            >
+                                <option value="7">7 Days</option>
+                                <option value="30">30 Days</option>
+                                <option value="90">90 Days</option>
+                                <option value="365">1 Year</option>
+                            </select>
+                        </div>
+                        <button 
+                            onClick={handleGenerateLink} 
+                            disabled={loading}
+                            className={`w-full px-6 py-4 font-bold rounded-full text-white transition-all shadow-md flex justify-center items-center gap-2 ${
+                                loading ? 'bg-green-400 cursor-not-allowed' : 'bg-green-500 hover:bg-green-600 hover:shadow-lg'
+                            }`}
+                        >
+                            <span>{loading ? 'Generating...' : 'Generate Share Link'}</span>
+                            {!loading && <span>🔗</span>}
+                        </button>
+                    </div>
                 ) : (
                     <div className="flex flex-col gap-4">
                         <div>

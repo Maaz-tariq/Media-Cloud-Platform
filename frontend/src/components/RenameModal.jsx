@@ -1,32 +1,6 @@
 import React, { useState, useEffect } from 'react';
 
-// MOCK SERVICE FOR CANVAS PREVIEW
-// In your real project, delete this mock and use: 
-// import { updateMediaName } from '../services/mediaService';
-// Using standard browser fetch (Replace with your actual backend base URL if needed)
-const updateMediaName = async (id, name) => {
-    const token = localStorage.getItem("token"); 
-    
-    // 1. Change the port to your EXPRESS server port (e.g., 5000) if not using a proxy
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-    const response = await fetch(`${apiUrl}/media/${id}/rename`, {
-        method: 'PATCH', 
-        headers: {
-            'Content-Type': 'application/json',
-            ...(token && { 'Authorization': `Bearer ${token}` })
-        },
-        // 2. Change the key from 'fileName' to 'name' to match req.body.name
-        body: JSON.stringify({ name: name }) 
-    });
-
-    if (!response.ok) {
-        throw new Error('Server rejected rename operation');
-    }
-
-    const data = await response.json();
-    // 3. Return the nested media object from your backend response structure
-    return data.media; 
-};
+import { renameMedia } from '../services/mediaService';
 
 
 
@@ -50,8 +24,8 @@ const RenameModal = ({ isOpen, onClose, mediaItem, onRenameSuccess }) => {
         try {
             setLoading(true);
             setError(null);
-            const updatedItem = await updateMediaName(mediaItem._id, newName);
-            if (onRenameSuccess) onRenameSuccess(mediaItem._id, updatedItem);
+            const updatedItem = await renameMedia(mediaItem._id, newName);
+            if (onRenameSuccess) onRenameSuccess(mediaItem._id, updatedItem.media || updatedItem);
             onClose();
         } catch (err) {
             setError(err.response?.data?.message || "Failed to rename file.");

@@ -4,19 +4,22 @@ const router = express.Router();
 
 const protect = require("../middleware/authMiddleware");
 
-const upload = require("../middleware/uploadMiddleware");
-
+const upload = require("../middleware/uploadMiddleware")
 
 
 const {
-    getSharedMedia,
-    createShareLink,
     uploadMedia,
     getUserMedia,
     deleteMedia,
     searchMedia,
     renameMedia,
-    
+    getDownloadUrl,
+    getTrashedMedia,
+    setFavorite,
+    getFavoriteMedia,
+    moveMedia,
+    restoreMedia,
+    permanentlyDeleteMedia,
 } = require("../controllers/mediaController");
 
 router.get(
@@ -30,16 +33,33 @@ router.post(
     upload.single("file"),
      uploadMedia);
 
-router.delete(
-    "/:id",
-    protect,
-    deleteMedia
-);
-
 router.get(
     "/search",
     protect,
     searchMedia
+);
+
+// Must come before /:id routes so Express doesn't treat "trash" as an id param
+router.get(
+    "/trash",
+    protect,
+    getTrashedMedia
+);
+
+router.get("/favorites", protect, getFavoriteMedia);
+
+router.patch("/:id/favorite", protect, setFavorite);
+
+router.patch("/:id/folder", protect, moveMedia);
+
+router.patch("/:id/restore", protect, restoreMedia);
+
+router.delete("/:id/permanent", protect, permanentlyDeleteMedia);
+
+router.delete(
+    "/:id",
+    protect,
+    deleteMedia
 );
 
 router.patch(
@@ -48,16 +68,10 @@ router.patch(
     renameMedia
 )
 
-router.post(
-    '/:id/share',
-     protect,
-    createShareLink
-);
-
 router.get(
-    '/public/share/:id',
-    getSharedMedia
+    "/:id/download-url",
+    protect,
+    getDownloadUrl
 );
-
 
 module.exports = router;

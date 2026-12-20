@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { getMedia, deleteMedia } from '../services/mediaService';
 import { useDebounce } from './useDebounce';
 
-export const useMedia = () => {
+export const useMedia = (folderId = null) => {
     const [mediaList, setMediaList] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -13,18 +13,31 @@ export const useMedia = () => {
     const [totalPages, setTotalPages] = useState(1);
     const [toast, setToast] = useState(null);
 
-    // NEW: delete confirmation modal state
+    // delete confirmation modal state
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
     const debouncedSearch = useDebounce(search, 500);
     const toastTimerRef = useRef(null);
 
+    // A new URL folder context always begins on its first server page.
+    useEffect(() => {
+        setPage(1);
+        setSearch("");
+        setType("");
+        setSort("newest");
+    }, [folderId]);
+
+    // Changing the search query, sort, or type must reset pagination to page 1
+    useEffect(() => {
+        setPage(1);
+    }, [debouncedSearch, sort, type]);
+
     const fetchMedia = useCallback(async () => {
         setLoading(true);
         setError(null);
         try {
-            const data = await getMedia({ search: debouncedSearch.trim(), sort, type, page });
+            const data = await getMedia({ search: debouncedSearch.trim(), sort, type, page, ...(folderId ? { folder: folderId } : {}) });
             setMediaList(data.media || (Array.isArray(data) ? data : []));
             setTotalPages(data.totalPages || 1);
         } catch (err) {
@@ -32,12 +45,19 @@ export const useMedia = () => {
         } finally {
             setLoading(false);
         }
-    }, [debouncedSearch, sort, type, page]);
+    }, [debouncedSearch, sort, type, page, folderId]);
 
     useEffect(() => {
         fetchMedia();
-        return () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); };
     }, [fetchMedia]);
+
+    useEffect(() => {
+        return () => {
+            if (toastTimerRef.current) {
+                clearTimeout(toastTimerRef.current);
+            }
+        };
+    }, []);
 
     const showToast = (message) => {
         setToast(message);
@@ -68,7 +88,7 @@ export const useMedia = () => {
         try {
             setMediaList(prev => prev.filter(item => item._id !== mediaItem._id));
             await deleteMedia(mediaItem._id);
-            showToast("🗑️ File deleted.");
+            showToast("🗑️ Moved to Trash.");
             if (mediaList.length === 1 && page > 1) setPage(p => p - 1);
             else fetchMedia();
         } catch (err) {

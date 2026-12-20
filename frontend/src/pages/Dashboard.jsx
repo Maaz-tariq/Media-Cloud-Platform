@@ -1,5 +1,5 @@
 import React, { useContext, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import MediaGrid from '../components/MediaGrid';
 import UploadModal from '../components/UploadModal';
@@ -11,10 +11,17 @@ import Pagination from '../components/Pagination';
 import { SkeletonGrid } from '../components/SkeletonGrid';
 import { useMedia } from '../hooks/useMedia';
 import DeleteConfirmModal from '../components/DeleteConfirmModal';
+import { getDownloadUrl, setFavorite, moveMedia } from '../services/mediaService';
+import FolderCard from '../components/FolderCard';
+import FolderModal from '../components/FolderModal';
+import { createFolder, deleteFolder, getFolder, getFolders, renameFolder, moveFolder } from '../services/folderService';
+import MoveMediaModal from '../components/MoveMediaModal';
+import MoveFolderModal from '../components/MoveFolderModal';
 
 const Dashboard = () => {
     const { user, logout } = useContext(AuthContext);
     const navigate = useNavigate();
+    const { folderId } = useParams();
 
     // Sidebar State
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -24,43 +31,84 @@ const Dashboard = () => {
     const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
     const [activeShareItem, setActiveShareItem] = useState(null);
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+    const [folders, setFolders] = useState([]);
+    const [currentFolder, setCurrentFolder] = useState(null);
+    const [breadcrumbs, setBreadcrumbs] = useState([]);
+    const [folderLoading, setFolderLoading] = useState(true);
+    const [folderError, setFolderError] = useState(null);
+    const [folderModal, setFolderModal] = useState(null);
+    const [folderModalError, setFolderModalError] = useState(null);
+    const [folderSaving, setFolderSaving] = useState(false);
+
+    // Sprint 11C State
+    const [activeMoveItem, setActiveMoveItem] = useState(null);
+    const [isMoveModalOpen, setIsMoveModalOpen] = useState(false);
+    const [isMoving, setIsMoving] = useState(false);
+    const [moveError, setMoveError] = useState(null);
+
+    // Sprint 11D State
+    const [activeFolderMoveItem, setActiveFolderMoveItem] = useState(null);
+    const [isMoveFolderModalOpen, setIsMoveFolderModalOpen] = useState(false);
+    const [isMovingFolder, setIsMovingFolder] = useState(false);
+    const [moveFolderError, setMoveFolderError] = useState(null);
 
     const {
-    mediaList,
-    loading, error, toast,
-    search, setSearch,
-    sort, setSort,
-    type, setType,
-    page, setPage,
-    totalPages,
-    handleDeleteTrigger,
-    confirmDelete,
-    cancelDelete,
-    isDeleteModalOpen,
-    deleteTarget,
-    handleUploadSuccess,
-    handleRenameSuccess,
-} = useMedia();
+        mediaList,
+        loading, error, toast,
+        sort, setSort,
+        type, setType,
+        page, setPage,
+        totalPages,
+        showToast,
+        handleDeleteTrigger,
+        confirmDelete,
+        cancelDelete,
+        isDeleteModalOpen,
+        deleteTarget,
+        handleUploadSuccess,
+        handleRenameSuccess,
+        setMediaList,
+        fetchMedia,
+    } = useMedia(folderId || null);
 
-    const handleSearchChange = (e) => {
-        setSearch(e.target.value);
-        setPage(1);
-    };
+    const fetchFolderState = React.useCallback(async () => {
+        setFolderLoading(true);
+        setFolderError(null);
+        try {
+            let folder = null;
+            let trail = [];
+            if (folderId) {
+                const current = await getFolder(folderId);
+                folder = current.folder;
+                trail = current.path || [];
+            }
+            const data = await getFolders(folderId || null);
+            setCurrentFolder(folder);
+            setBreadcrumbs(trail.concat(folder ? [folder] : []));
+            setFolders(data.folders || []);
+        } catch (requestError) {
+            setFolderError(requestError.response?.data?.message || 'Unable to load this folder.');
+        } finally {
+            setFolderLoading(false);
+        }
+    }, [folderId]);
+
+    React.useEffect(() => { fetchFolderState(); }, [fetchFolderState]);
 
     const handleSortChange = (newSort) => {
         setSort(newSort);
-        setPage(1);
     };
 
     const handleTypeChange = (newType) => {
         setType(newType);
-        setPage(1);
     };
 
     const handleLogout = () => {
         logout();
         navigate('/login');
     };
+
+
 
     const handleRenameTrigger = (mediaItem) => {
         setActiveRenameItem(mediaItem);
@@ -72,16 +120,92 @@ const Dashboard = () => {
         setIsShareModalOpen(true);
     };
 
-    const handleDownloadTrigger = (mediaItem) => {
-        if (mediaItem.fileUrl) {
-            window.open(mediaItem.fileUrl, '_blank');
-            return;
+    const handleMoveTrigger = (mediaItem) => {
+        setActiveMoveItem(mediaItem);
+        setIsMoveModalOpen(true);
+        setMoveError(null);
+    };
+
+    const handleFolderMoveTrigger = (folderItem) => {
+        setActiveFolderMoveItem(folderItem);
+        setIsMoveFolderModalOpen(true);
+        setMoveFolderError(null);
+    };
+
+    const handleDownloadTrigger = async (mediaItem) => {
+        try {
+            const { downloadUrl } = await getDownloadUrl(mediaItem._id);
+            window.open(downloadUrl, '_blank');
+            showToast("⬇️ Download started...");
+        } catch (error) {
+            console.error("Download failed:", error);
+            alert("Failed to download file.");
         }
-        const token = localStorage.getItem('token');
-        const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-        const downloadUrl = `${apiUrl}/media/${mediaItem._id}/download?token=${token}`;
-        window.open(downloadUrl, '_blank');
-        showToast("⬇️ Download started...");
+    };
+
+    const handleFavoriteTrigger = async (mediaItem) => {
+        try {
+            const { media } = await setFavorite(mediaItem._id, !mediaItem.isFavorite);
+            setMediaList((items) => items.map((item) => item._id === media._id ? media : item));
+            showToast(media.isFavorite ? 'Added to Favorites.' : 'Removed from Favorites.');
+        } catch (error) {
+            showToast('Unable to update Favorites.');
+        }
+    };
+
+    const submitFolderModal = async (name) => {
+        if (!folderModal) return;
+        setFolderSaving(true); setFolderModalError(null);
+        try {
+            if (folderModal.mode === 'create') await createFolder(name, folderId || null);
+            if (folderModal.mode === 'rename') await renameFolder(folderModal.folder._id, name);
+            if (folderModal.mode === 'delete') await deleteFolder(folderModal.folder._id);
+            setFolderModal(null);
+            showToast(folderModal.mode === 'delete' ? 'Folder deleted.' : folderModal.mode === 'rename' ? 'Folder renamed.' : 'Folder created.');
+            await fetchFolderState();
+        } catch (requestError) {
+            setFolderModalError(requestError.response?.data?.message || 'Unable to save folder changes.');
+        } finally { setFolderSaving(false); }
+    };
+
+    const handleMoveSubmit = async (destinationFolderId) => {
+        if (!activeMoveItem) return;
+        setIsMoving(true);
+        setMoveError(null);
+        try {
+            await moveMedia(activeMoveItem._id, destinationFolderId);
+            setIsMoveModalOpen(false);
+            setActiveMoveItem(null);
+            showToast("📁 File moved successfully!");
+            if (String(destinationFolderId) !== String(folderId || null)) {
+                if (mediaList.length === 1 && page > 1) setPage(p => p - 1);
+                else fetchMedia();
+            }
+        } catch (err) {
+            setMoveError(err.response?.data?.message || 'Unable to move file.');
+        } finally {
+            setIsMoving(false);
+        }
+    };
+
+    const handleFolderMoveSubmit = async (destinationFolderId) => {
+        if (!activeFolderMoveItem) return;
+        setIsMovingFolder(true);
+        setMoveFolderError(null);
+        try {
+            await moveFolder(activeFolderMoveItem._id, destinationFolderId);
+            setIsMoveFolderModalOpen(false);
+            setActiveFolderMoveItem(null);
+            showToast("📁 Folder moved successfully!");
+
+            if (String(destinationFolderId) !== String(folderId || null)) {
+                await fetchFolderState();
+            }
+        } catch (err) {
+            setMoveFolderError(err.response?.data?.message || 'Unable to move folder.');
+        } finally {
+            setIsMovingFolder(false);
+        }
     };
 
     return (
@@ -134,8 +258,23 @@ const Dashboard = () => {
                         </button>
 
                         <nav className="flex flex-col gap-1">
-                            <button className="flex items-center gap-3 px-4 py-2.5 bg-blue-50 text-blue-600 font-bold rounded-xl text-left text-sm w-full">
+                            <button
+                                onClick={() => { navigate('/dashboard'); if (window.innerWidth < 768) setIsSidebarOpen(false); }}
+                                className="flex items-center gap-3 px-4 py-2.5 bg-blue-50 text-blue-600 font-bold rounded-xl text-left text-sm w-full"
+                            >
                                 <span>📂</span> All Files
+                            </button>
+                            <button
+                                onClick={() => { navigate('/dashboard/favorites'); if (window.innerWidth < 768) setIsSidebarOpen(false); }}
+                                className="flex items-center gap-3 px-4 py-2.5 text-gray-600 hover:bg-gray-50 font-semibold rounded-xl text-left text-sm w-full"
+                            >
+                                Favorites
+                            </button>
+                            <button
+                                onClick={() => { navigate('/dashboard/trash'); if (window.innerWidth < 768) setIsSidebarOpen(false); }}
+                                className="flex items-center gap-3 px-4 py-2.5 text-gray-600 hover:bg-gray-50 font-semibold rounded-xl text-left text-sm w-full"
+                            >
+                                <span>🗑️</span> Trash
                             </button>
                         </nav>
                     </div>
@@ -173,13 +312,26 @@ const Dashboard = () => {
                             )}
                         </div>
 
-                        <input
-                            type="text"
-                            placeholder="Search files..."
-                            value={search}
-                            onChange={handleSearchChange}
-                            className="w-full px-5 py-2 rounded-full bg-slate-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm shadow-inner"
-                        />
+                        <div className="flex-1 max-w-2xl w-full mx-auto md:ml-8 md:mr-8 relative group">
+                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                            <span className="text-gray-400 group-focus-within:text-blue-500 transition-colors">🔍</span>
+                        </div>
+                        <form onSubmit={(e) => {
+                            e.preventDefault();
+                            const val = e.target.elements.q.value;
+                            if (val.trim()) {
+                                navigate(`/dashboard/search?q=${encodeURIComponent(val.trim())}`);
+                            }
+                        }}>
+                            <input
+                                name="q"
+                                type="text"
+                                placeholder="Search globally (Press Enter)..."
+                                className="w-full px-10 py-2.5 rounded-2xl bg-slate-50 border border-gray-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-medium text-sm transition-all shadow-sm"
+                            />
+                        </form>
+                    </div>
+
                     </div>
 
                     <div className="flex items-center gap-3 text-sm w-full md:w-auto justify-end">
@@ -190,19 +342,30 @@ const Dashboard = () => {
 
                 <main className="flex-1 overflow-y-auto px-4 md:px-8 py-6 w-full">
                     <div className="w-full">
-                        <div className="flex items-center justify-between mb-4">
-                            <h3 className="text-lg font-extrabold text-gray-900 tracking-tight">Your Files</h3>
+                        <div className="flex items-center justify-between mb-4 gap-4">
+                            <div className="min-w-0">
+                                <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-2 overflow-x-auto text-sm font-semibold text-gray-500">
+                                    <button onClick={() => navigate('/dashboard')} className={!folderId ? 'text-gray-900' : 'hover:text-blue-700'}>My Files</button>
+                                    {breadcrumbs.map((folder, index) => <React.Fragment key={folder._id}><span>/</span><button onClick={() => index === breadcrumbs.length - 1 ? undefined : navigate(`/dashboard/folder/${folder._id}`)} aria-current={index === breadcrumbs.length - 1 ? 'page' : undefined} className={`max-w-40 truncate ${index === breadcrumbs.length - 1 ? 'text-gray-900' : 'hover:text-blue-700'}`}>{folder.name}</button></React.Fragment>)}
+                                </nav>
+                                <h3 className="text-lg font-extrabold text-gray-900 tracking-tight">{currentFolder ? currentFolder.name : 'Your Files'}</h3>
+                            </div>
+                            <button onClick={() => { setFolderModal({ mode: 'create' }); setFolderModalError(null); }} className="shrink-0 rounded-xl bg-gray-900 px-4 py-2 text-sm font-bold text-white hover:bg-gray-800">New Folder</button>
                         </div>
 
-                        {loading && <SkeletonGrid count={8} />}
+                        {folderLoading && <p role="status" className="mb-4 text-sm font-semibold text-gray-500">Loading folders...</p>}
+                        {folderError && <div role="alert" className="mb-4 rounded-2xl border border-red-100 bg-red-50 p-5 text-red-700"><p className="font-bold">{folderError}</p><div className="mt-3 flex gap-3"><button onClick={fetchFolderState} className="rounded-xl bg-red-600 px-3 py-2 text-sm font-bold text-white">Retry</button>{folderId && <button onClick={() => navigate('/dashboard')} className="rounded-xl bg-white px-3 py-2 text-sm font-bold text-red-700">Back to My Files</button>}</div></div>}
+                        {!folderLoading && !folderError && folders.length > 0 && <section aria-label="Folders" className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{folders.map((folder) => <FolderCard key={folder._id} folder={folder} onOpen={(item) => navigate(`/dashboard/folder/${item._id}`)} onRename={(item) => { setFolderModal({ mode: 'rename', folder: item }); setFolderModalError(null); }} onDelete={(item) => { setFolderModal({ mode: 'delete', folder: item }); setFolderModalError(null); }} onMove={(item) => handleFolderMoveTrigger(item)} />)}</section>}
+
+                        {loading && !folderError && <SkeletonGrid count={8} />}
 
                         {error && <div className="bg-red-50 text-red-600 p-6 rounded-2xl text-center font-bold border border-red-100 mb-8">{error}</div>}
 
-                        {!loading && !error && mediaList.length === 0 && (
+                        {!loading && !folderLoading && !error && !folderError && mediaList.length === 0 && folders.length === 0 && (
                             <div className="text-center bg-white p-20 rounded-2xl border border-gray-100 shadow-sm mt-4">
                                 <span className="text-6xl mb-4 block">👻</span>
-                                <h3 className="text-xl font-bold text-gray-900 mb-1">Nothing is here</h3>
-                                <p className="text-gray-500 text-sm font-medium">No files found matching your criteria.</p>
+                                <h3 className="text-xl font-bold text-gray-900 mb-1">No files or folders here yet</h3>
+                                <p className="text-gray-500 text-sm font-medium">Create a folder or upload a file to get started.</p>
                             </div>
                         )}
 
@@ -214,6 +377,8 @@ const Dashboard = () => {
                                     onDeleteTrigger={handleDeleteTrigger}
                                     onShareTrigger={handleShareTrigger}
                                     onDownloadTrigger={handleDownloadTrigger}
+                                    onFavoriteTrigger={handleFavoriteTrigger}
+                                    onMoveTrigger={handleMoveTrigger}
                                 />
                                 <Pagination
                                     currentPage={page}
@@ -226,10 +391,13 @@ const Dashboard = () => {
                 </main>
             </div>
 
-            <UploadModal isOpen={isUploadModalOpen} onClose={() => setIsUploadModalOpen(false)} onUploadSuccess={handleUploadSuccess} />
+            <UploadModal isOpen={isUploadModalOpen} onClose={() => setIsUploadModalOpen(false)} onUploadSuccess={handleUploadSuccess} folderId={folderId || null} />
             <RenameModal isOpen={isRenameModalOpen} onClose={() => { setIsRenameModalOpen(false); setActiveRenameItem(null); }} mediaItem={activeRenameItem} onRenameSuccess={handleRenameSuccess} />
             <ShareModal isOpen={isShareModalOpen} onClose={() => { setIsShareModalOpen(false); setActiveShareItem(null); }} mediaItem={activeShareItem} />
             <DeleteConfirmModal isOpen={isDeleteModalOpen}  mediaItem={deleteTarget}  onConfirm={confirmDelete}  onCancel={cancelDelete} />
+            <FolderModal isOpen={Boolean(folderModal)} mode={folderModal?.mode} folder={folderModal?.folder} onClose={() => setFolderModal(null)} onSubmit={submitFolderModal} busy={folderSaving} error={folderModalError} />
+            <MoveMediaModal isOpen={isMoveModalOpen} onClose={() => { setIsMoveModalOpen(false); setActiveMoveItem(null); }} media={activeMoveItem} onMove={handleMoveSubmit} busy={isMoving} error={moveError} />
+            <MoveFolderModal isOpen={isMoveFolderModalOpen} onClose={() => { setIsMoveFolderModalOpen(false); setActiveFolderMoveItem(null); }} folderToMove={activeFolderMoveItem} onMove={handleFolderMoveSubmit} busy={isMovingFolder} error={moveFolderError} />
         </div>
     );
 };
