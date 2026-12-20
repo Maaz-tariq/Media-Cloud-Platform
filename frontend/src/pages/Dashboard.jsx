@@ -391,7 +391,7 @@ const Dashboard = () => {
                 </main>
             </div>
 
-            <UploadModal isOpen={isUploadModalOpen} onClose={() => setIsUploadModalOpen(false)} onUploadSuccess={handleUploadSuccess} />
+            <UploadModal isOpen={isUploadModalOpen} onClose={() => setIsUploadModalOpen(false)} onUploadSuccess={handleUploadSuccess} folderId={folderId || null} />
             <RenameModal isOpen={isRenameModalOpen} onClose={() => { setIsRenameModalOpen(false); setActiveRenameItem(null); }} mediaItem={activeRenameItem} onRenameSuccess={handleRenameSuccess} />
             <ShareModal isOpen={isShareModalOpen} onClose={() => { setIsShareModalOpen(false); setActiveShareItem(null); }} mediaItem={activeShareItem} />
             <DeleteConfirmModal isOpen={isDeleteModalOpen}  mediaItem={deleteTarget}  onConfirm={confirmDelete}  onCancel={cancelDelete} />

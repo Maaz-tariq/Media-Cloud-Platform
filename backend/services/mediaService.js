@@ -5,11 +5,26 @@ const mongoose = require("mongoose");
 const { ShareLink } = require("../models/ShareLink");
 const { v4: uuidv4 } = require("uuid");
 
-const uploadMedia = async (file, userId) => {
+const uploadMedia = async (file, userId, folderId = null) => {
   if (!file) {
     const error = new Error("No file uploaded");
     error.status = 400;
     throw error;
+  }
+
+  let destinationFolder = null;
+  if (folderId !== null && folderId !== undefined && folderId !== "") {
+    if (!mongoose.isValidObjectId(folderId)) {
+      const error = new Error("Folder id is invalid");
+      error.status = 400;
+      throw error;
+    }
+    destinationFolder = await Folder.findOne({ _id: folderId, user: userId });
+    if (!destinationFolder) {
+      const error = new Error("Folder not found");
+      error.status = 404;
+      throw error;
+    }
   }
 
   const uniqueName = uuidv4() + "-" + file.originalname;
@@ -47,6 +62,7 @@ const uploadMedia = async (file, userId) => {
     fileSize: file.size,
     fileUrl: publicUrl,
     storagePath: uniqueName,
+    folder: destinationFolder ? destinationFolder._id : null,
   });
 
   return media;

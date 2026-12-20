@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { uploadMedia } from '../services/mediaService';
 
-const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
+const UploadModal = ({ isOpen, onClose, onUploadSuccess, folderId = null }) => {
     const [selectedFile, setSelectedFile] = useState(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
@@ -26,9 +26,12 @@ const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
 
         const formData = new FormData();
         formData.append('file', selectedFile);
+        if (folderId) {
+            formData.append('folderId', folderId);
+        }
 
         try {
-            const response = await uploadMedia(formData);
+            const response = await uploadMedia(formData, folderId);
             
             setSelectedFile(null);
             if (fileInputRef.current) {

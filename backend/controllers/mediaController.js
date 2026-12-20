@@ -3,7 +3,8 @@ const mediaService = require("../services/mediaService");
 const uploadMedia = async (req, res) => {
   try {
     const userId = req.user.id || req.user._id;
-    const media = await mediaService.uploadMedia(req.file, userId);
+    const folderId = req.body?.folderId || null;
+    const media = await mediaService.uploadMedia(req.file, userId, folderId);
     
     res.status(201).json({
       message: "Upload Successful",
